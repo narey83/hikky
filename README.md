@@ -16,6 +16,10 @@ Hikky is a native Android TV app that displays local CCTV streams in a floating 
 
 ## Screenshots
 
+![Hikky’s compact four-camera overlay over Android TV Home](docs/images/hikky-compact-overlay.png)
+
+The compact overlay stays on screen over Android TV Home. This emulator screenshot uses four fictional demo feeds.
+
 ![Hikky fullscreen bar with the Cameras picker and Settings button on Fire TV](docs/images/hikky-firetv-fullscreen.jpg)
 
 ![Hikky camera cards and recorder settings on Fire TV](docs/images/hikky-firetv-cameras.png)
