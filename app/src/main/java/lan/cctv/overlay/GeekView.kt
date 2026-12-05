@@ -2,7 +2,6 @@ package lan.cctv.overlay
 
 import android.content.Context
 import android.graphics.Color
-import android.view.View
 import android.widget.TextView
 import java.text.NumberFormat
 import kotlin.math.roundToInt
@@ -38,7 +37,6 @@ internal class GeekView(
         }
 
     init {
-        visibility = View.GONE
         setTextColor(Color.WHITE)
         setBackgroundColor(PANEL_COLOR)
         textSize = BASE_TEXT_SP
@@ -75,10 +73,10 @@ internal class GeekView(
     private fun Any?.metric(unit: String): String = this?.let { "$it$unit" } ?: UNAVAILABLE
 
     private companion object {
-        val PANEL_COLOR = 0xD90B151D.toInt()
-        const val BASE_TEXT_SP = 12f
-        const val HORIZONTAL_PADDING_DP = 10
-        const val VERTICAL_PADDING_DP = 6
+        val PANEL_COLOR = 0xFF0B151D.toInt()
+        const val BASE_TEXT_SP = 16f
+        const val HORIZONTAL_PADDING_DP = 24
+        const val VERTICAL_PADDING_DP = 24
         const val UNAVAILABLE = "—"
     }
 }

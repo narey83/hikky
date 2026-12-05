@@ -9,6 +9,7 @@
 - [x] Verify Blue tap and interactive hold on the Bravia.
 - [x] Verify fullscreen controls hide and return with OK on the Android TV emulator.
 - [x] Verify fullscreen camera button counts on full and partial pages. Confirm Geek view opens from System & diagnostics on the emulator.
+- [x] Verify Geek view fills the Fire Stick display and reports all four active camera sessions.
 - [x] Verify the physical Blue Settings hold on the Bravia. The remote opened Hikky Settings while Blue was still held and Android reported the Settings activity in the foreground.
 - [ ] Verify standby and optional start on boot. Acceptance requires position, dimensions, opacity, layouts, camera switching, resizing, minimizing, hiding, resource cleanup and standby handling.
 - [x] On-TV Hikvision discovery. JVM authentication fixture and emulator D-pad discovery passed.

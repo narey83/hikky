@@ -63,10 +63,10 @@ class InteractiveOverlayTest {
                     assertTrue("Expected $title to open", button.performClick())
                 }
             }
-            assertTrue(
-                "Geek view should return control to the underlying app",
-                device.wait(Until.gone(By.text("System & Diagnostics")), TIMEOUT_MS),
-            )
+            val diagnostics = By.textStartsWith("Geek view · App CPU")
+            assertTrue("Expected fullscreen diagnostics", device.wait(Until.hasObject(diagnostics), TIMEOUT_MS))
+            device.pressBack()
+            assertTrue("Expected Back to close diagnostics", device.wait(Until.gone(diagnostics), TIMEOUT_MS))
         } finally {
             instrumentation.runOnMainSync {
                 OverlayService.command(activity, OverlayService.HIDE)

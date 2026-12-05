@@ -40,6 +40,7 @@ class OverlayService : Service() {
     private var activeConfig: OverlayConfig? = null
     private var contentAspect: Float? = null
     private var contentGrid: OverlayGrid? = null
+    private var geekFullscreen = false
     private var interactionOrigin: OverlaySelection? = null
     private var warmHidden = false
     private val warmExpiry = Runnable { stopSelf() }
@@ -144,7 +145,8 @@ class OverlayService : Service() {
             stopSelf()
         } else if (prepareOverlay(action)) {
             val previousLayout = mode
-            if (action == OPEN_GRID) {
+            if (action in fullscreenEntryActions) {
+                geekFullscreen = action == GEEK
                 interactionOrigin = interactionOrigin ?: OverlaySelection(mode, cameraIndex)
                 fullscreenPage = 0
                 cameraGroup = null
@@ -153,10 +155,7 @@ class OverlayService : Service() {
                 handleAction(intent)
             }
             when {
-                revealActions.contains(action) -> {
-                    if (content == null) render()
-                    if (action == GEEK) content?.geek?.toggle()
-                }
+                action == SHOW -> if (content == null) render()
                 action == MOVE -> updateWindow()
                 resizeActions.contains(action) -> {
                     if (sharesLayout(previousLayout, mode)) updateWindow() else render()
@@ -200,6 +199,7 @@ class OverlayService : Service() {
             MOVE -> positionOverride = nextOverlayPosition(positionOverride ?: activeConfig?.position)
             RELOAD -> positionOverride = null
             INTERACT -> {
+                geekFullscreen = false
                 val result = toggleInteraction(OverlaySelection(mode, cameraIndex), interactionOrigin)
                 mode = result.selection.mode
                 selectedCameraId = selectedCameraId.takeIf { cameraIndex == result.selection.index }
@@ -258,7 +258,8 @@ class OverlayService : Service() {
             content = next
             contentGrid = view.playback.grid
             next.populate(view.playback, streamAllocation)
-            if (interactionOrigin != null) attachOverlayControls(this, next, view.controls)
+            if (geekFullscreen) attachGeekView(this, next)
+            if (!geekFullscreen && interactionOrigin != null) attachOverlayControls(this, next, view.controls)
             logOverlayReady(next.sessionCount, mode, view.composite)
             pageCycle.reschedule()
         } catch (exception: WindowManager.BadTokenException) {
@@ -310,7 +311,7 @@ class OverlayService : Service() {
             if (warmHidden) {
                 warmHidden = false
                 handler.removeCallbacks(warmExpiry)
-                if (revealActions.contains(action)) updateWindow()
+                if (action == SHOW) updateWindow()
             }
             return true
         }
@@ -368,7 +369,7 @@ class OverlayService : Service() {
         const val RELOAD = "reload"
         private const val EXTRA_INDEX = "camera_index"
         private const val EXTRA_GROUP = "camera_group"
-        private val revealActions = setOf(SHOW, GEEK)
+        private val fullscreenEntryActions = setOf(OPEN_GRID, GEEK)
         private val resizeActions = setOf(EXPAND, FULLSCREEN, RESTORE)
         private const val NOTIFICATION_ID = 2
         private const val COMPOSITE_FPS = 2
@@ -522,3 +523,11 @@ private fun logOverlayReady(
     mode: OverlayMode,
     composite: Boolean,
 ) = HikkyLog.debug("CctvOverlay", "event=overlay_ready sessions=$sessions mode=$mode composite=$composite")
+
+private fun attachGeekView(
+    context: Context,
+    content: OverlayContent,
+) {
+    content.onBack = { OverlayService.command(context, OverlayService.INTERACT) }
+    content.geek.showFullscreen()
+}

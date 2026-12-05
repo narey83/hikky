@@ -4,14 +4,14 @@ import android.content.Context
 import android.os.Debug
 import android.os.Process
 import android.os.SystemClock
-import android.view.Gravity
-import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
+import android.widget.ScrollView
 
 internal class GeekDisplayController(
     context: Context,
-    layout: FrameLayout,
+    private val layout: FrameLayout,
     private val streams: () -> List<GeekStream>,
 ) {
     private val view = GeekView(context)
@@ -19,23 +19,20 @@ internal class GeekDisplayController(
     private var previousCpuMs = 0L
     private val sample = Runnable { refresh() }
 
-    init {
-        layout.addView(view, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.TOP or Gravity.START))
-    }
-
-    fun toggle() {
-        if (view.visibility == View.VISIBLE) {
-            close()
-        } else {
-            previousTimeMs = 0
-            view.visibility = View.VISIBLE
-            refresh()
-        }
+    fun showFullscreen() {
+        val scroll =
+            ScrollView(layout.context).apply {
+                isFillViewport = true
+                isFocusableInTouchMode = true
+                addView(view, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            }
+        layout.addView(scroll, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        scroll.requestFocus()
+        refresh()
     }
 
     fun close() {
         view.removeCallbacks(sample)
-        view.visibility = View.GONE
     }
 
     private fun refresh() {
