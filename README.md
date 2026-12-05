@@ -49,21 +49,34 @@ The setup guide covers [channel discovery, Channel Zero and configuration import
 
 ## Remote controls
 
-Open **System & Diagnostics** to configure the remote shortcut. On supported Android TV remotes, Hikky uses **Blue**. The Fire TV build offers **Menu** when the firmware permits the Accessibility service. The tested Fire OS 6 Stick did not keep the service enabled, so the app drawer is the verified way into fullscreen there.
+### Sony Bravia and compatible Android TV remotes
+
+In Hikky, open **System & Diagnostics → Blue remote shortcut**. Choose **Agree and open Accessibility settings**, then enable **Hikky remote shortcut** under **Installed services** or **Services**. The service is optional and lets Hikky receive the Blue key while another app is open.
+
+| Blue button | Action |
+| --- | --- |
+| Tap | Show or hide the compact overlay |
+| Tap in Hikky Settings | Return to the previous screen |
+| Hold briefly, then release | Open interactive fullscreen |
+| Hold for about two seconds | Open Hikky Settings while the button is held |
+
+### Fire TV Stick
+
+Fire TV remotes have a **Menu (☰)** button instead of Blue. On firmware that supports the shortcut, open **System & Diagnostics → Menu remote shortcut**, then enable **Hikky remote shortcut** in Fire TV’s Accessibility settings. While enabled, Menu takes the place of Blue for the actions above and replaces the usual Menu action.
+
+On the tested Fire OS 6 Stick, the Accessibility service did not stay enabled. Open **Hikky** from **Apps & Channels** to go directly to the fullscreen grid. Use **Settings** on the fullscreen bar, then **Live Controls → Show overlay** to open the compact overlay.
+
+### On both devices
 
 | Input | Action |
 | --- | --- |
-| Tap **Blue** | Show or hide the compact overlay |
-| Tap **Blue** in Settings | Return to the previous screen |
-| Hold **Blue** briefly, then release | Open interactive fullscreen |
-| Keep holding **Blue** for about two seconds | Open Hikky settings while the button is held |
 | **D-pad** or **OK** in fullscreen | Bring back the controls after they hide |
 | **Up** or **OK** on **Cameras ▴** | Open the camera picker |
 | **Settings** in the fullscreen bar | Open the Hikky menu |
 | **Back** from Settings opened via the bar | Return to the fullscreen grid |
 | **Back** in fullscreen | Return to the previous overlay view |
 
-Use **Live Controls** for showing, hiding or opening fullscreen. Choose the overlay size and corner in **Overlay Appearance**, or open **Cameras ▴** from the fullscreen bar to select a feed.
+Use **Overlay Appearance** to choose the compact overlay’s size and corner.
 
 ## Playback and privacy
 
