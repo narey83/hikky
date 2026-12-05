@@ -1,0 +1,6 @@
+<resources>
+    <style name="ProofTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#91E1CA</item>
+        <item name="android:windowBackground">#12242B</item>
+    </style>
+</resources>

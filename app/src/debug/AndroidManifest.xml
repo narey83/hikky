@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity android:name=".ProofActivity" android:exported="false" />
+        <service
+            android:name=".ProofOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-initiated persistent CCTV monitor overlay compatibility test" />
+        </service>
+    </application>
+</manifest>

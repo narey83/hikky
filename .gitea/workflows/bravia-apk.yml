@@ -1,0 +1,82 @@
+name: Build Hikky TV APKs
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4.8.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Use a fixed Android SDK directory
+        run: echo "ANDROID_SDK_ROOT=$HOME/.android/sdk" >> "$GITHUB_ENV"
+      - name: Reuse Android SDK downloads
+        uses: actions/cache@3624ceb22c1c5a301c8db4169662070a689d9ea8 # v4.1.1, act_runner cache v1
+        with:
+          path: ~/.android/sdk
+          key: hikky-sdk-${{ runner.os }}-${{ runner.arch }}-cli16-api36-tools35.0.0
+      - name: Reuse Gradle downloads and build outputs
+        uses: actions/cache@3624ceb22c1c5a301c8db4169662070a689d9ea8 # v4.1.1, act_runner cache v1
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            ~/.gradle/caches
+          key: hikky-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/gradle.lockfile') }}-${{ github.sha }}
+          restore-keys: |
+            hikky-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/gradle.lockfile') }}-
+      - uses: android-actions/setup-android@9fc6c4e9069bf8d3d10b2204b1fb8f6ef7065407 # v3.2.2
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+      - name: Check and build both TV APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          tools_dir="${ANDROID_HOME:?}/build-tools/35.0.0"
+
+          build_variant() {
+            local variant=$1 min_sdk=$2 version
+            shift 2
+            local destination="ci-output/$variant"
+            local apk="hikky-$variant-debug.apk"
+            ./gradlew --no-daemon --build-cache -PtargetAbi=armeabi-v7a "$@" \
+              :app:testDebugUnitTest :app:detekt :app:ktlintCheck :app:lintDebug :app:assembleDebug
+            mkdir -p "$destination"
+            cp app/build/outputs/apk/debug/app-debug.apk "$destination/$apk"
+            "$tools_dir/apksigner" verify "$destination/$apk"
+            "$tools_dir/aapt" dump badging "$destination/$apk" > "$destination/apk-info.txt"
+            grep -Fx "sdkVersion:'$min_sdk'" "$destination/apk-info.txt"
+            grep -E "^native-code: 'armeabi-v7a'[[:space:]]*$" "$destination/apk-info.txt"
+            if [[ "${GITHUB_REF_TYPE:-}" == tag ]]; then
+              version=$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" "$destination/apk-info.txt")
+              test "v$version" = "${GITHUB_REF_NAME:?}"
+            fi
+            (cd "$destination" && sha256sum "$apk" > SHA256SUMS)
+          }
+
+          build_variant bravia 26
+          build_variant fire-os6 25 -PfireOs6=true
+      - uses: actions/upload-artifact@ff15f0306b3f739f7b6fd43fb5d26cd321bd4de5 # v3, Gitea artifact protocol
+        with:
+          name: hikky-bravia-apk
+          path: ci-output/bravia/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@ff15f0306b3f739f7b6fd43fb5d26cd321bd4de5 # v3, Gitea artifact protocol
+        with:
+          name: hikky-fire-os6-apk
+          path: ci-output/fire-os6/
+          if-no-files-found: error
+          retention-days: 7

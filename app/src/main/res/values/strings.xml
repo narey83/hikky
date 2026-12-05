@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Hikky</string>
+    <string name="proof_title">Overlay compatibility test</string>
+    <string name="proof_description">Show the sample overlay and use Home to switch to the source you want to test. Return here to hide it.</string>
+    <string name="show_texture">Show TextureView sample</string>
+    <string name="show_surface">Show SurfaceView sample</string>
+    <string name="hide_overlay">Hide overlay</string>
+    <string name="grant_overlay">Open overlay permission settings</string>
+    <string name="permission_missing">Overlay permission is required.</string>
+    <string name="permission_unavailable">This firmware has no overlay permission settings screen.</string>
+    <string name="notification_channel">Overlay test</string>
+    <string name="notification_description">The compatibility overlay is running.</string>
+    <string name="texture_sample">CCTV test · TextureView</string>
+    <string name="surface_sample">CCTV test · SurfaceView</string>
+</resources>

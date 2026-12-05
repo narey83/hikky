@@ -1,0 +1,2 @@
+# Fixed synthetic SADP probe UUID fixture.
+cb42b705785a3d3bc1f6d41c83455954c4994ae6:app/src/test/java/lan/cctv/overlay/SadpDiscoveryTest.kt:generic-api-key:46

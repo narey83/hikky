@@ -1,0 +1,17 @@
+<resources>
+    <string name="debug_logs_title">Debug logs</string>
+    <string name="debug_logs_all">All</string>
+    <string name="debug_logs_debug">Debug</string>
+    <string name="debug_logs_warning">Warnings</string>
+    <string name="debug_logs_error">Errors</string>
+    <string name="debug_logs_live">Live updates</string>
+    <string name="debug_logs_refresh">Refresh</string>
+    <string name="debug_logs_clear">Clear</string>
+    <string name="debug_logs_export">Export all</string>
+    <string name="debug_logs_clear_title">Clear app logs?</string>
+    <string name="debug_logs_empty">No app logs match this filter.</string>
+    <string name="debug_logs_count">%1$d shown · %2$d retained</string>
+    <string name="debug_logs_export_unavailable">This TV has no document picker.</string>
+    <string name="debug_logs_exported">Redacted logs exported.</string>
+    <string name="debug_logs_export_failed">Logs could not be exported.</string>
+</resources>

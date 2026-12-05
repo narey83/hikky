@@ -1,0 +1,86 @@
+<div align="center">
+  <img src="app/src/main/res/mipmap-xhdpi/hikky_icon.png" alt="Hikky camera lens inside a television" width="104" height="104">
+  <h1>Hikky</h1>
+  <p>Keep an eye on your local cameras while you watch TV.</p>
+  <p>
+    <img alt="Status: in development" src="https://img.shields.io/badge/status-in%20development-orange">
+    <img alt="Kotlin 2.1" src="https://img.shields.io/badge/Kotlin-2.1-7F52FF?logo=kotlin&amp;logoColor=white">
+    <img alt="Android TV" src="https://img.shields.io/badge/Android%20TV-ARMv7-3DDC84?logo=android&amp;logoColor=white">
+    <img alt="Fire OS 6 compatibility build" src="https://img.shields.io/badge/Fire%20OS-6-FF9900">
+    <a href="https://github.com/narey83/hikky"><img alt="Hikky on GitHub" src="https://img.shields.io/badge/GitHub-source-181717?logo=github&amp;logoColor=white"></a>
+  </p>
+  <p><a href="#getting-started">Getting started</a> · <a href="#remote-controls">Remote controls</a> · <a href="#build-from-source">Build from source</a> · <a href="CHANGELOG.md">Changelog</a></p>
+</div>
+
+Hikky is a native Android TV app that displays local CCTV streams in a floating window. Open the compact preview while another app is on screen, then switch to a camera grid or a larger individual feed when you need a closer look.
+
+## Screenshots
+
+![Hikky fullscreen bar with the Cameras picker and Settings button on Fire TV](docs/images/hikky-firetv-fullscreen.jpg)
+
+![Hikky camera cards and recorder settings on Fire TV](docs/images/hikky-firetv-cameras.png)
+
+![Hikky System & Diagnostics menu with Material icons on Fire TV](docs/images/hikky-firetv-diagnostics.png)
+
+The screenshots were taken on a first-generation Fire TV Stick 4K. The fullscreen grid uses fictional demo footage.
+
+## Features
+
+- **Floating camera preview.** Choose its corner, size, layout and opacity. The compact window leaves normal D-pad input with the foreground app.
+- **Camera grids and fullscreen.** Organise cameras into groups, browse larger inventories by page, and select an individual camera to view its main stream.
+- **Lightweight combined view.** Use Hikvision Channel Zero, when available, to show a recorder’s combined grid through one player. The compact combined view updates twice per second.
+- **Hikvision discovery.** On first launch, find devices on the local network without entering an address. Choose your recorder to discover its streams, then opt in to automatic address recovery.
+- **On-TV diagnostics.** Inspect playback, browse and export redacted app logs, or export camera configuration without credentials.
+
+## Getting started
+
+Hikky runs on Android TV and Google TV, with an opt-in build for Fire OS 6. It needs a device that grants **Display over other apps**, plus one or more RTSP camera streams accessible from the TV. The tested Sony Bravia model runs Android 12 with a 32-bit ARM userspace. Codec limits and whether a foreground app allows overlays vary by device. See the [compatibility notes](docs/hardware-compatibility.md).
+
+1. Build and sideload a development APK using the [installation guide](docs/installation.md).
+2. Open **Hikky Setup** and grant **Display over other apps**. The remote shortcut is optional.
+3. In **Cameras & Recorder**, choose a discovered recorder and sign in with a live-view account. If discovery finds nothing, enter the recorder address and port under **Advanced recorder settings**.
+4. Select **Save settings**. Reopen Hikky from the app drawer for the fullscreen grid, or choose **Live Controls → Show overlay** for the compact preview.
+
+The setup guide covers [channel discovery, Channel Zero and configuration import](docs/installation.md#configure-and-view-cameras).
+
+## Remote controls
+
+Open **System & Diagnostics** to configure the remote shortcut. On supported Android TV remotes, Hikky uses **Blue**. The Fire TV build offers **Menu** when the firmware permits the Accessibility service. The tested Fire OS 6 Stick did not keep the service enabled, so the app drawer is the verified way into fullscreen there.
+
+| Input | Action |
+| --- | --- |
+| Tap **Blue** | Show or hide the compact overlay |
+| Tap **Blue** in Settings | Return to the previous screen |
+| Hold **Blue** briefly, then release | Open interactive fullscreen |
+| Keep holding **Blue** for about two seconds | Open Hikky settings while the button is held |
+| **D-pad** or **OK** in fullscreen | Bring back the controls after they hide |
+| **Up** or **OK** on **Cameras ▴** | Open the camera picker |
+| **Settings** in the fullscreen bar | Open the Hikky menu |
+| **Back** from Settings opened via the bar | Return to the fullscreen grid |
+| **Back** in fullscreen | Return to the previous overlay view |
+
+Use **Live Controls** for showing, hiding or opening fullscreen. Choose the overlay size and corner in **Overlay Appearance**, or open **Cameras ▴** from the fullscreen bar to select a feed.
+
+## Playback and privacy
+
+Use Channel Zero or individual substreams for the compact grid. A single main stream gives you more detail when inspecting one camera. If foreground video stalls, hide the overlay to isolate the issue, then try fewer simultaneous streams. See [measured performance](docs/performance.md) and [troubleshooting](docs/troubleshooting.md).
+
+Hikky’s playback connects directly to configured camera endpoints on your network. Recorder credentials are stored in encrypted local settings. Configuration exports omit credentials but can include camera names, network addresses and stream paths. Keep exports private and review diagnostics before sharing them. See the [threat model](docs/threat-model.md).
+
+## Build from source
+
+Install **JDK 17**, **Android SDK Platform 36** and **Build Tools 35.0.0**. Set `JAVA_HOME` and `ANDROID_HOME` for your environment, then run:
+
+```sh
+./gradlew :app:check :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
+```
+
+The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Both TV builds share the same UI. Add `-PtargetAbi=armeabi-v7a` for a Bravia build or `-PtargetAbi=armeabi-v7a -PfireOs6=true` for Fire OS 6. Gitea’s **Build Hikky TV APKs** workflow produces both APKs and their checksums in one run. See the [build and installation guide](docs/installation.md) and [test results](docs/test-results.md).
+
+## Releases and contributions
+
+Version tags follow `vMAJOR.MINOR.PATCH`. The installed version appears in **About Hikky**. Release notes are kept in the [changelog](CHANGELOG.md). Signed public APK distribution is pending release signing and third-party licensing review. Development builds are available from source.
+
+For a useful issue report, include the Hikky version, TV model, Android version, steps to reproduce, and any relevant redacted diagnostics. For code changes, review the [architecture](docs/architecture.md) and [repository guidelines](AGENTS.md).
+
+Developed by **John Narey**. Hikky uses [LibVLC](https://www.videolan.org/vlc/libvlc.html) for playback.
