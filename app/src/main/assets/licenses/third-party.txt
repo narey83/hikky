@@ -1,0 +1,15 @@
+Hikky
+Copyright (C) 2026 John Narey
+Hikky's original code is licensed under GPL-3.0-or-later.
+Source and build instructions: https://github.com/narey83/hikky
+
+VideoLAN LibVLC for Android 3.7.8
+Copyright (C) the VideoLAN project and its contributors.
+LibVLC and its JNI bindings carry LGPL notices. This build uses VideoLAN's
+GPL-enabled native profile, which also includes separately licensed libraries.
+See the bundled GPL and LGPL texts and the release's third-party source bundle.
+Build recipe: https://github.com/videolan/vlc-android/tree/libvlc-3.7.8
+
+AndroidX and Kotlin runtime libraries are distributed under Apache License 2.0.
+Google Material Icons were adapted to Android vector drawables. See
+material-icons.txt for the upstream pin and Apache License 2.0 text.

@@ -83,7 +83,7 @@ The debug APK is written to `app/build/outputs/apk/debug/app-debug.apk`. Both TV
 
 ## Releases and contributions
 
-Version tags follow `vMAJOR.MINOR.PATCH`. The installed version appears in **About Hikky**. Release notes are kept in the [changelog](CHANGELOG.md). Signed public APK distribution is pending release signing and third-party licensing review. Development builds are available from source.
+Version tags follow `vMAJOR.MINOR.PATCH`. The installed version appears in **About Hikky**. Release notes are kept in the [changelog](CHANGELOG.md). Hikky’s original code is licensed under [GPL-3.0-or-later](LICENSE). The [third-party inventory](docs/release/third-party-notices.md) records the native playback sources and build inputs.
 
 For a useful issue report, include the Hikky version, TV model, Android version, steps to reproduce, and any relevant redacted diagnostics. For code changes, review the [architecture](docs/architecture.md) and [repository guidelines](AGENTS.md).
 
