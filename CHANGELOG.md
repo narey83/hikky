@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Simplified first-time recorder sign-in, including automatic RTSP port detection and saving discovered cameras.
+- Added recorder rescanning and manual entry to Add camera.
+- Refreshed TV settings, with stronger remote focus, compact camera cards and technical controls tucked into Advanced sections.
+
 - Added a Fire OS 6 compatibility APK and built it alongside the Bravia APK in one Gitea workflow.
 - Added first-run setup, shorter TV dialogs, and Material icons throughout System & Diagnostics.
 - Opened the fullscreen grid directly from the TV launcher after setup. Added a Cameras picker and Settings to the fullscreen bar.

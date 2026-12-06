@@ -6,6 +6,8 @@ import android.view.WindowManager
 import java.io.IOException
 import java.util.concurrent.Executors
 
+internal enum class RecorderDiscoveryMode { MANUAL, SETUP, RESCAN }
+
 internal class SettingsDiscovery(
     private val activity: Activity,
 ) {
@@ -24,28 +26,35 @@ internal class SettingsDiscovery(
         host: String,
         port: Int,
         activeCameras: List<CameraConfig>,
-        onMerge: (List<CameraConfig>, RecorderIdentity?, CameraConfig?) -> Unit,
+        mode: RecorderDiscoveryMode,
+        onMerge: (List<CameraConfig>, RecorderIdentity?, CameraConfig?, Int) -> Unit,
     ) {
         val content = settingsColumn(activity)
         val username = content.field("Username", "")
         val password = content.field("Password", "", PASSWORD_INPUT)
-        val channelIds = content.field("Channel numbers separated by commas", "")
+        val advanced = settingsColumn(activity)
+        if (mode == RecorderDiscoveryMode.MANUAL) {
+            content.addView(advanced)
+        } else {
+            content.label("Hikky will find your cameras and save their sign-in on this TV.")
+        }
+        val channelIds = advanced.field("Channel numbers separated by commas", "")
         channelIds.hint = "Blank checks channels ${HikvisionDiscovery.defaultChannelIds.joinToString()}"
-        val automatic = content.option("Discover channel numbers over HTTPS", false)
-        val httpsPort =
-            content.numberField("Recorder HTTPS port", HikvisionChannelEnumeration.DEFAULT_PORT).apply {
-                isEnabled = false
-            }
+        val automatic = advanced.option("Discover channel numbers over HTTPS", false)
+        val httpsPort = advanced.numberField("Recorder HTTPS port", HikvisionChannelEnumeration.DEFAULT_PORT)
+        httpsPort.isEnabled = false
         automatic.setOnCheckedChangeListener { _, enabled -> httpsPort.isEnabled = enabled }
-        val save = content.option("Keep credentials for discovered cameras", false)
-        val follow = content.option("Follow this recorder if its IP changes", false)
+        val save = advanced.option("Keep credentials for discovered cameras", false)
+        val follow = advanced.option("Follow this recorder if its IP changes", false)
+        val title =
+            if (mode == RecorderDiscoveryMode.MANUAL) "Discover streams on $host:$port" else "Sign in to your recorder"
         val dialog =
             AlertDialog
                 .Builder(activity)
-                .setTitle("Discover streams on $host:$port")
+                .setTitle(title)
                 .setView(content.scrollInDialog())
                 .setNegativeButton("Cancel", null)
-                .setPositiveButton("Discover", null)
+                .setPositiveButton(if (mode == RecorderDiscoveryMode.SETUP) "Set up cameras" else "Discover", null)
                 .create()
         dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         dialog.setOnShowListener {
@@ -60,27 +69,40 @@ internal class SettingsDiscovery(
                             .takeIf(String::isNotBlank)
                             ?.let(::parseHikvisionChannelIds)
                     val catalogPort =
-                        if (selected == null && automatic.isChecked) {
-                            val tlsPort = httpsPort.number("HTTPS port")
-                            require(tlsPort in 1..MAX_HTTPS_PORT) { "HTTPS port must be in 1–65535." }
-                            tlsPort
-                        } else {
-                            null
-                        }
+                        httpsPort.takeIf { selected == null && automatic.isChecked }?.number("HTTPS port")
+                    require(catalogPort == null || catalogPort in 1..MAX_HTTPS_PORT) { "Invalid HTTPS port." }
                     dialog.dismiss()
                     val choices =
                         DiscoveryOptions(
                             PlaybackCredentials(user, secret),
                             selected,
                             catalogPort,
-                            save.isChecked,
-                            follow.isChecked,
+                            mode != RecorderDiscoveryMode.MANUAL || save.isChecked,
+                            mode == RecorderDiscoveryMode.SETUP || follow.isChecked,
+                            mode,
                         )
                     checkStreams(host, port, choices, activeCameras, onMerge)
                 }
             }
         }
         dialog.show()
+    }
+
+    fun rescan(
+        host: String,
+        port: Int,
+        activeCameras: List<CameraConfig>,
+        onAdd: (List<CameraConfig>) -> Unit,
+    ) {
+        val merge: (List<CameraConfig>, RecorderIdentity?, CameraConfig?, Int) -> Unit =
+            { cameras, _, _, _ -> onAdd(cameras) }
+        val credentials = savedRecorderCredentials(host, port, activeCameras)
+        if (credentials == null) {
+            prompt(host, port, activeCameras, RecorderDiscoveryMode.RESCAN, merge)
+        } else {
+            val choices = DiscoveryOptions(credentials, null, null, true, false, RecorderDiscoveryMode.RESCAN)
+            checkStreams(host, port, choices, activeCameras, merge)
+        }
     }
 
     fun close() {
@@ -92,7 +114,7 @@ internal class SettingsDiscovery(
         port: Int,
         choices: DiscoveryOptions,
         activeCameras: List<CameraConfig>,
-        onMerge: (List<CameraConfig>, RecorderIdentity?, CameraConfig?) -> Unit,
+        onMerge: (List<CameraConfig>, RecorderIdentity?, CameraConfig?, Int) -> Unit,
     ) {
         val progress =
             AlertDialog
@@ -108,7 +130,22 @@ internal class SettingsDiscovery(
                     if (activity.isDestroyed || !progress.isShowing) return@runOnUiThread
                     progress.dismiss()
                     discovered.fold(
-                        onSuccess = { results -> confirm(results, activeCameras, onMerge) },
+                        onSuccess = { result ->
+                            when {
+                                choices.mode == RecorderDiscoveryMode.RESCAN -> {
+                                    val additions = newCameraFeeds(activeCameras, result.cameras)
+                                    if (additions.isEmpty()) {
+                                        activity.notifyUser("No new camera feeds found.")
+                                    } else {
+                                        onMerge(additions, null, null, result.port)
+                                    }
+                                }
+                                choices.mode == RecorderDiscoveryMode.SETUP && result.hasVideo -> {
+                                    onMerge(result.cameras, result.identity, result.composite, result.port)
+                                }
+                                else -> confirm(result, activeCameras, onMerge)
+                            }
+                        },
                         onFailure = { error ->
                             val message = (error as? IOException)?.message ?: "Could not discover camera streams."
                             activity.notifyUser(message)
@@ -125,17 +162,29 @@ internal class SettingsDiscovery(
         port: Int,
         choices: DiscoveryOptions,
     ): DiscoveredRecorder {
+        val selectedPort =
+            if (choices.mode == RecorderDiscoveryMode.SETUP) HikvisionDiscovery.findSetupPort(host, port) else port
         val credentials = choices.credentials
         val listed = choices.httpsPort?.let { HikvisionChannelEnumeration.list(host, it, credentials) }.orEmpty()
-        val selected = choices.channelIds ?: listed.ifEmpty { HikvisionDiscovery.defaultChannelIds }
+        val defaults =
+            if (choices.mode == RecorderDiscoveryMode.RESCAN) {
+                (1..RESCAN_CHANNEL_COUNT).toList()
+            } else {
+                HikvisionDiscovery.defaultChannelIds
+            }
+        val selected = choices.channelIds ?: listed.ifEmpty { defaults }
         val verified =
             runCatching {
-                HikvisionDiscovery.discover(host, port, credentials.username, credentials.password, selected)
+                HikvisionDiscovery.discover(host, selectedPort, credentials.username, credentials.password, selected)
             }
         val composite =
-            HikvisionDiscovery
-                .discoverComposite(host, port, credentials.username, credentials.password)
-                ?.let(choices::applyCredentials)
+            if (choices.mode == RecorderDiscoveryMode.RESCAN) {
+                null
+            } else {
+                HikvisionDiscovery
+                    .discoverComposite(host, selectedPort, credentials.username, credentials.password)
+                    ?.let(choices::applyCredentials)
+            }
         val confirmed =
             verified.getOrElse { failure ->
                 if (composite == null) throw failure
@@ -145,13 +194,13 @@ internal class SettingsDiscovery(
         val proofSample = composite ?: cameras.firstOrNull()
         val identity = if (choices.follow) approveIdentity(host, proofSample) else null
         val catalogUnavailable = choices.httpsPort != null && listed.isEmpty()
-        return DiscoveredRecorder(cameras, identity, choices.follow, composite, catalogUnavailable)
+        return DiscoveredRecorder(cameras, identity, choices.follow, composite, catalogUnavailable, selectedPort)
     }
 
     private fun confirm(
         result: DiscoveredRecorder,
         activeCameras: List<CameraConfig>,
-        onMerge: (List<CameraConfig>, RecorderIdentity?, CameraConfig?) -> Unit,
+        onMerge: (List<CameraConfig>, RecorderIdentity?, CameraConfig?, Int) -> Unit,
     ) {
         val discovered = result.cameras
         if (discovered.isEmpty() && result.composite == null) {
@@ -164,8 +213,7 @@ internal class SettingsDiscovery(
             )
             return
         }
-        val savedUrls = activeCameras.flatMap(CameraConfig::streamKeys).toSet()
-        val additions = discovered.filterNot { camera -> camera.streamKeys().any(savedUrls::contains) }
+        val additions = newCameraFeeds(activeCameras, discovered)
         AlertDialog
             .Builder(activity)
             .setTitle(result.title())
@@ -174,12 +222,12 @@ internal class SettingsDiscovery(
             .apply {
                 if (additions.isNotEmpty()) {
                     setPositiveButton("Add ${additions.size}") { _, _ ->
-                        onMerge(activeCameras + additions, result.identity, result.composite)
+                        onMerge(activeCameras + additions, result.identity, result.composite, result.port)
                         activity.notifyUser("Discovered cameras added. Save settings to use them.")
                     }
                 } else if (result.identity != null || result.composite != null) {
                     setPositiveButton("Apply recorder settings") { _, _ ->
-                        onMerge(activeCameras, result.identity, result.composite)
+                        onMerge(activeCameras, result.identity, result.composite, result.port)
                         activity.notifyUser("Recorder details added. Save settings to apply them.")
                     }
                 }
@@ -192,7 +240,7 @@ internal class SettingsDiscovery(
     private fun confirmReplacement(
         result: DiscoveredRecorder,
         activeCameras: List<CameraConfig>,
-        onMerge: (List<CameraConfig>, RecorderIdentity?, CameraConfig?) -> Unit,
+        onMerge: (List<CameraConfig>, RecorderIdentity?, CameraConfig?, Int) -> Unit,
     ) {
         AlertDialog
             .Builder(activity)
@@ -203,7 +251,7 @@ internal class SettingsDiscovery(
             ).setNegativeButton("Cancel", null)
             .setPositiveButton("Replace") { _, _ ->
                 val updated = preserveDiscoveredCameraDetails(activeCameras, result.cameras)
-                onMerge(updated, result.identity, result.composite)
+                onMerge(updated, result.identity, result.composite, result.port)
                 activity.notifyUser("Camera list replaced. Save settings to use the discovered cameras.")
             }.show()
     }
@@ -227,6 +275,7 @@ internal class SettingsDiscovery(
         val httpsPort: Int?,
         val save: Boolean,
         val follow: Boolean,
+        val mode: RecorderDiscoveryMode,
     ) {
         fun applyCredentials(camera: CameraConfig): CameraConfig =
             if (save) camera.copy(username = credentials.username, password = credentials.password) else camera
@@ -238,7 +287,10 @@ internal class SettingsDiscovery(
         val followRequested: Boolean,
         val composite: CameraConfig?,
         val catalogUnavailable: Boolean,
+        val port: Int,
     ) {
+        val hasVideo: Boolean get() = cameras.isNotEmpty() || composite != null
+
         fun title(): String {
             if (cameras.isEmpty()) return "Combined view discovered"
             val cameraLabel = if (cameras.size == 1) "camera" else "cameras"
@@ -248,7 +300,7 @@ internal class SettingsDiscovery(
         fun description(): String =
             buildList {
                 addAll(cameras.map(CameraConfig::name))
-                if (composite != null) add("Combined view (Channel Zero) available.")
+                if (composite != null) add("Recorder’s combined view available.")
                 if (catalogUnavailable) add("HTTPS channel listing was unavailable. Checked the default channels.")
                 when {
                     identity != null -> add("Save to follow the approved recorder if its IP changes.")
@@ -258,6 +310,7 @@ internal class SettingsDiscovery(
     }
 
     private companion object {
+        const val RESCAN_CHANNEL_COUNT = 16
         const val MAX_HTTPS_PORT = 65535
     }
 }

@@ -2,8 +2,8 @@
     <item android:state_focused="true" android:drawable="@drawable/settings_nav_item" />
     <item>
         <shape>
-            <solid android:color="#192B40" />
-            <corners android:radius="8dp" />
+            <solid android:color="@color/settings_surface" />
+            <corners android:radius="10dp" />
         </shape>
     </item>
 </selector>

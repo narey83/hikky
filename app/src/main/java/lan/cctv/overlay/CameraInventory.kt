@@ -23,3 +23,28 @@ internal fun preserveDiscoveredCameraDetails(
         }
     }
 }
+
+internal fun newCameraFeeds(
+    existing: List<CameraConfig>,
+    discovered: List<CameraConfig>,
+): List<CameraConfig> {
+    val knownStreams = existing.flatMap(CameraConfig::streamKeys).toMutableSet()
+    return discovered.filter { camera ->
+        val streams = camera.streamKeys()
+        streams.none(knownStreams::contains) && knownStreams.addAll(streams)
+    }
+}
+
+internal fun savedRecorderCredentials(
+    host: String,
+    port: Int,
+    cameras: List<CameraConfig>,
+): PlaybackCredentials? =
+    cameras
+        .firstOrNull { camera ->
+            camera.username.isNotBlank() &&
+                sequenceOf(camera.mainUrl, camera.subUrl)
+                    .filter(String::isNotBlank)
+                    .map { url -> RtspEndpoint.parse(PlaybackRequest(url)) }
+                    .any { endpoint -> endpoint.host.equals(host, ignoreCase = true) && endpoint.port == port }
+        }?.let { camera -> PlaybackCredentials(camera.username, camera.password) }

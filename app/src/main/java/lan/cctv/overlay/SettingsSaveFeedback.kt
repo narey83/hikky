@@ -18,7 +18,10 @@ internal class SettingsSaveFeedback {
     ) {
         val context = page.context
         val row = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-        row.button(context.getString(R.string.settings_save), save).leadingIcon(R.drawable.ic_material_save)
+        row.button(context.getString(R.string.settings_save), save).apply {
+            setBackgroundResource(R.drawable.settings_primary_action)
+            leadingIcon(R.drawable.ic_material_save)
+        }
         val label =
             row.label(context.getString(R.string.settings_saved)).apply {
                 visibility = View.INVISIBLE

@@ -9,6 +9,7 @@ import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertTrue
@@ -51,7 +52,13 @@ class CameraDiscoveryUiTest {
                     setField("RTSP port", server.localPort.toString())
                     views.filterIsInstance<Button>().first { it.text == "Discover Hikvision streams" }.performClick()
                 }
-                val follow = device.wait(Until.findObject(By.text("Follow this recorder if its IP changes")), UI_TIMEOUT)
+                assertTrue(device.wait(Until.hasObject(By.textStartsWith("Discover streams on")), UI_TIMEOUT))
+                val followLabel = By.text("Follow this recorder if its IP changes")
+                if (!device.hasObject(followLabel)) {
+                    val scroll = device.findObjects(By.scrollable(true)).first { it.hasObject(By.text("Username")) }
+                    scroll.scrollUntil(Direction.DOWN, Until.findObject(followLabel))
+                }
+                val follow = device.wait(Until.findObject(followLabel), UI_TIMEOUT)
                 checkNotNull(follow) { "Expected the opt-in checkbox." }
                 assertTrue(!follow.isChecked)
                 follow.click()
@@ -68,7 +75,7 @@ class CameraDiscoveryUiTest {
                 checkNotNull(discover) { "Expected the discovery credentials dialog." }.click()
                 assertTrue(device.wait(Until.hasObject(By.text("1 camera discovered")), UI_TIMEOUT))
                 assertTrue(device.wait(Until.hasObject(By.textContains("Camera 1")), UI_TIMEOUT))
-                assertTrue(device.wait(Until.hasObject(By.textContains("Channel Zero")), UI_TIMEOUT))
+                assertTrue(device.wait(Until.hasObject(By.textContains("Recorder’s combined view")), UI_TIMEOUT))
                 assertTrue(device.wait(Until.hasObject(By.textContains("IP recovery needs a recorder identity")), UI_TIMEOUT))
             } finally {
                 device.pressBack()

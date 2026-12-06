@@ -195,24 +195,21 @@ internal class OverlayOptions(
             config.grid.ordinal,
         )
     private val width = OverlayWidthOptions(appearance, config.widthPercent)
+    private val opacity = appearance.numberField("Overlay opacity percent", config.opacityPercent)
+    private val timestamps = appearance.option("Show timestamps", config.showTimestamps)
+    private val advancedAppearance = appearance.advancedSection("Advanced appearance")
     private val height =
-        appearance.field(
+        advancedAppearance.field(
             "Overlay height percent (blank is automatic)",
             config.heightPercent?.toString().orEmpty(),
             InputType.TYPE_CLASS_NUMBER,
         )
-    private val opacity = appearance.numberField("Overlay opacity percent", config.opacityPercent)
-    private val timestamps = appearance.option("Show timestamps", config.showTimestamps)
-    private val compositeAspect = appearance.aspectOption("Channel Zero aspect ratio", config.compositeAspect)
-    private val individualAspect = appearance.aspectOption("Individual camera aspect ratio", config.individualAspect)
-    private val largeGridQuality =
-        appearance.spinner(
-            "Fullscreen grid quality",
-            LargeGridQuality.entries.map(LargeGridQuality::label),
-            config.largeGridQuality.ordinal,
-        )
+    private val compositeAspect =
+        advancedAppearance.aspectOption("Recorder’s combined view aspect ratio", config.compositeAspect)
+    private val individualAspect =
+        advancedAppearance.aspectOption("Individual camera aspect ratio", config.individualAspect)
     private val pageCycle =
-        appearance.spinner(
+        advancedAppearance.spinner(
             appearance.context.getString(R.string.camera_page_cycle),
             PageCycleInterval.entries.map { interval ->
                 if (interval == PageCycleInterval.OFF) {
@@ -224,7 +221,22 @@ internal class OverlayOptions(
             config.pageCycleInterval.ordinal,
         )
 
-    private val useComposite = playback.option("Use recorder's combined view (Channel Zero)", config.useComposite)
+    private val useComposite = playback.option("Recorder’s combined view", config.useComposite)
+
+    init {
+        playback.label("Uses Channel Zero when available. Configure it under Advanced recorder settings.")
+    }
+
+    private val reconnect = playback.option("Reconnect automatically", config.reconnect)
+    private val onBoot = playback.option("Start overlay after reboot", config.startOnBoot)
+    private val advancedPlayback = playback.advancedSection("Advanced playback")
+    private val largeGridQuality =
+        advancedPlayback.spinner(
+            "Fullscreen grid quality",
+            LargeGridQuality.entries.map(LargeGridQuality::label),
+            config.largeGridQuality.ordinal,
+        )
+    private val suspend = advancedPlayback.option("Suspend streams during standby", config.standbySuspension)
     private val timeout = recorder.numberField("RTSP timeout (milliseconds)", config.timeoutMs)
     private val transport =
         recorder.spinner(
@@ -232,18 +244,19 @@ internal class OverlayOptions(
             listOf("TCP", "UDP with TCP fallback"),
             config.transport.ordinal,
         )
-    private val reconnect = playback.option("Reconnect automatically", config.reconnect)
     private val autoRediscovery =
         recorder
             .option(
                 "Follow approved recorder when its IP changes",
                 config.autoRediscovery,
             ).apply { isEnabled = config.recorderIdentity?.digestRealmHash != null }
-    private val suspend = playback.option("Suspend streams during standby", config.standbySuspension)
-    private val onBoot = playback.option("Start overlay after reboot", config.startOnBoot)
 
-    fun chooseRecorder(address: String) {
+    fun chooseRecorder(
+        address: String,
+        rtspPort: Int,
+    ) {
         host.setText(address)
+        port.setText(rtspPort.toString())
     }
 
     fun endpoint(): Pair<String, Int> {

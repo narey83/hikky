@@ -280,7 +280,7 @@ private fun resolveCameraSource(
     val url = if (preferMain) camera.mainUrl.ifBlank { camera.subUrl } else camera.subUrl.ifBlank { camera.mainUrl }
     val label =
         when {
-            composite -> "Channel Zero"
+            composite -> "Recorder’s combined view"
             url == camera.mainUrl -> "Main"
             else -> "Substream"
         }

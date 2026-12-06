@@ -56,7 +56,7 @@ class InteractiveOverlayTest {
             assertTrue("Expected the passive CCTV window", window.contains("NOT_FOCUSABLE") || passive)
             instrumentation.runOnMainSync {
                 val root = activity.window.decorView
-                for (title in listOf("System & Diagnostics", "Geek view")) {
+                for (title in listOf("System & Diagnostics", "Advanced diagnostics and backup", "Geek view")) {
                     val matches = ArrayList<View>()
                     root.findViewsWithText(matches, title, View.FIND_VIEWS_WITH_TEXT)
                     val button = matches.filterIsInstance<Button>().single { it.text.toString() == title && it.isShown }

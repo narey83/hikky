@@ -6,6 +6,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.LinearLayout.LayoutParams
 
@@ -20,6 +21,7 @@ internal class SettingsCameraList(
     private var cameras: List<CameraConfig>,
     private val onUpdated: (List<CameraConfig>) -> Unit,
     private val onSelected: (Int, CameraConfig) -> Unit,
+    private val onRescan: () -> Unit,
 ) {
     val content = settingsColumn(activity)
 
@@ -36,11 +38,22 @@ internal class SettingsCameraList(
     private fun render() {
         content.removeAllViews()
         cameras.forEachIndexed(::addCard)
-        content.button(activity.getString(R.string.settings_add_camera)) { editCamera(null) }.apply {
+        content.button(activity.getString(R.string.settings_add_camera)) { addCamera() }.apply {
+            setBackgroundResource(R.drawable.settings_primary_action)
             leadingIcon(R.drawable.ic_material_add)
             val gap = (CAMERA_CARD_ROW_GAP_DP * resources.displayMetrics.density).toInt()
             (layoutParams as LayoutParams).topMargin = gap
         }
+    }
+
+    private fun addCamera() {
+        AlertDialog
+            .Builder(activity)
+            .setTitle("Add camera")
+            .setItems(arrayOf("Rescan recorder", "Add manually")) { _, choice ->
+                if (choice == 0) onRescan() else editCamera(null)
+            }.setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun addCard(
@@ -57,6 +70,14 @@ internal class SettingsCameraList(
                 setBackgroundResource(R.drawable.settings_camera_card)
                 setPadding(inset, verticalInset, gap, verticalInset)
             }
+        row.addView(
+            ImageView(activity).apply {
+                setImageResource(R.drawable.ic_material_videocam)
+                setColorFilter(activity.getColor(R.color.settings_focus))
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LayoutParams(inset + gap, inset + gap).apply { marginEnd = gap },
+        )
         row.label(camera.name, CAMERA_NAME_SP).apply {
             layoutParams = LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)
             maxLines = 1

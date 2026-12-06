@@ -12,6 +12,8 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.io.encoding.Base64
 
+private const val DEFAULT_RTSP_PORT = 554
+
 internal object HikvisionDiscovery {
     private const val DEFAULT_CHANNEL_COUNT = 4
     val defaultChannelIds: List<Int> = (1..DEFAULT_CHANNEL_COUNT).toList()
@@ -20,8 +22,8 @@ internal object HikvisionDiscovery {
     private const val REALM_TIMEOUT_MS = 3800L
     private const val COMPOSITE_TIMEOUT_MS = 5000L
     private const val COMPOSITE_PATH = "/Streaming/Channels/001"
-    private const val DEFAULT_RTSP_PORT = 554
     private const val UNAUTHORIZED = 401
+    private const val PORT_PROBE_TIMEOUT_MS = 1800L
 
     @Throws(IOException::class)
     fun discover(
@@ -77,6 +79,18 @@ internal object HikvisionDiscovery {
         } catch (_: IOException) {
             null
         }
+
+    internal fun findSetupPort(
+        host: String,
+        configuredPort: Int,
+    ): Int =
+        selectSetupRtspPort(configuredPort) { port ->
+            runCatching {
+                val url = URI("rtsp", null, host, port, COMPOSITE_PATH, null, null).toASCIIString()
+                val target = RtspEndpoint.parse(PlaybackRequest(url))
+                DiscoverySession(target, DiscoveryDeadline(PORT_PROBE_TIMEOUT_MS), "", "").challenge(url)
+            }.isSuccess
+        } ?: throw DiscoveryException("No RTSP service was found. Check the port in Advanced recorder settings.")
 
     private fun endpoint(
         host: String,
@@ -401,3 +415,8 @@ private class DigestChallenge(
             }
     }
 }
+
+internal fun selectSetupRtspPort(
+    configuredPort: Int,
+    respondsToRtsp: (Int) -> Boolean,
+): Int? = listOf(configuredPort, DEFAULT_RTSP_PORT).distinct().firstOrNull(respondsToRtsp)

@@ -1,7 +1,6 @@
 package lan.cctv.overlay
 
 import android.app.Activity
-import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.os.Build
 import android.view.Gravity
@@ -10,14 +9,17 @@ import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 
 private const val SETTINGS_ICON_GAP_DP = 8
-private const val SIDEBAR_DP = 236
+private const val SIDEBAR_DP = 244
 private const val PAGE_PADDING_DP = 28
 private const val MENU_PADDING_DP = 16
 private const val LOGO_DP = 56
 private const val BRAND_GAP_DP = 12
-private const val TITLE_SP = 30f
+private const val TITLE_SP = 32f
+private const val NAV_SP = 15f
+private const val SECTION_ICON_DP = 26
 private const val SUBTITLE_SP = 14f
 
 internal class SettingsMenu(
@@ -96,6 +98,7 @@ internal class SettingsMenu(
                     setTextColor(activity.getColor(R.color.settings_text))
                     setTypeface(typeface, Typeface.BOLD)
                     setPadding(0, 0, 0, dp(MENU_PADDING_DP))
+                    headingIcon(icon)
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) isAccessibilityHeading = true
                 }
             }
@@ -106,9 +109,9 @@ internal class SettingsMenu(
                 isFocusableInTouchMode = true
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 background = activity.getDrawable(R.drawable.settings_nav_item)
-                setTextColor(ColorStateList.valueOf(activity.getColor(R.color.settings_text)))
+                setTextColor(activity.getColor(R.color.settings_text))
                 leadingIcon(icon)
-                textSize = SUBTITLE_SP
+                textSize = NAV_SP
                 setPadding(dp(MENU_PADDING_DP), 0, dp(MENU_PADDING_DP), 0)
             }
         sections.add(tab to page)
@@ -150,6 +153,14 @@ internal class SettingsMenu(
         pages.scrollTo(0, 0)
     }
 
+    private fun TextView.headingIcon(icon: Int) {
+        val drawable = context.getDrawable(icon)?.mutate() ?: return
+        drawable.setTint(context.getColor(R.color.settings_focus))
+        drawable.setBounds(0, 0, dp(SECTION_ICON_DP), dp(SECTION_ICON_DP))
+        setCompoundDrawablesRelative(drawable, null, null, null)
+        compoundDrawablePadding = dp(BRAND_GAP_DP)
+    }
+
     private fun version(): String {
         @Suppress("DEPRECATION")
         val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
@@ -163,4 +174,16 @@ internal fun Button.leadingIcon(icon: Int) {
     setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
     compoundDrawableTintList = textColors
     compoundDrawablePadding = (SETTINGS_ICON_GAP_DP * resources.displayMetrics.density).toInt()
+}
+
+internal fun LinearLayout.advancedSection(title: String): LinearLayout {
+    val section = settingsColumn(context)
+    section.visibility = View.GONE
+    val toggle =
+        button(title) {
+            section.visibility = if (section.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+    toggle.leadingIcon(R.drawable.ic_material_chevron_right)
+    addView(section)
+    return section
 }

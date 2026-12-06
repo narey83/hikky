@@ -42,8 +42,8 @@ Hikky runs on Android TV and Google TV, with an opt-in build for Fire OS 6. It n
 
 1. Build and sideload a development APK using the [installation guide](docs/installation.md).
 2. Open **Hikky Setup** and grant **Display over other apps**. The remote shortcut is optional.
-3. In **Cameras & Recorder**, choose a discovered recorder and sign in with a live-view account. If discovery finds nothing, enter the recorder address and port under **Advanced recorder settings**.
-4. Select **Save settings**. Reopen Hikky from the app drawer for the fullscreen grid, or choose **Live Controls → Show overlay** for the compact preview.
+3. In **Cameras & Recorder**, choose your discovered recorder, enter your live-view username and password, and select **Set up cameras**. Hikky finds and saves the cameras automatically.
+4. If your recorder is missing, enter its address and port under **Advanced recorder settings**, then use **Discover Hikvision streams**. Select **Save settings** after manual changes.
 
 The setup guide covers [channel discovery, Channel Zero and configuration import](docs/installation.md#configure-and-view-cameras).
 

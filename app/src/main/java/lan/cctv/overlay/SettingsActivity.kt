@@ -83,16 +83,17 @@ class SettingsActivity : Activity() {
         system
             .button("Grant overlay permission", ::openOverlayPermission)
             .leadingIcon(R.drawable.ic_material_visibility)
-        system
-            .button("Import JSON configuration") { documents.choose(SettingsDocuments.ACTION_IMPORT) }
+        val advanced = system.advancedSection("Advanced diagnostics and backup")
+        advanced
+            .button("Import settings") { documents.choose(SettingsDocuments.ACTION_IMPORT) }
             .leadingIcon(R.drawable.ic_material_folder)
-        system
-            .button("Export JSON without credentials") { documents.choose(SettingsDocuments.ACTION_EXPORT) }
+        advanced
+            .button("Export settings without passwords") { documents.choose(SettingsDocuments.ACTION_EXPORT) }
             .leadingIcon(R.drawable.ic_material_save)
-        system
+        advanced
             .button(getString(R.string.settings_geek_view)) { command(OverlayService.GEEK) }
             .leadingIcon(R.drawable.ic_material_assessment)
-        system.diagnostics { savedConfig }
+        advanced.diagnostics { savedConfig }
         saveFeedback.addTo(appearance, ::save)
         saveFeedback.addTo(playback, ::save)
         menu.addAbout(about)
@@ -104,9 +105,13 @@ class SettingsActivity : Activity() {
     private fun populateCameras(recorder: LinearLayout) {
         val search =
             SettingsRecorderSearch(screen, discovery::findRecorders) { device ->
-                discoverCameras(device.host)
+                discoverCameras(device.host, rescan = config.cameras.isNotEmpty())
             }
-        screen.button("Discover Hikvision streams") {
+        screen
+            .button(getString(R.string.settings_advanced_recorder)) {
+                recorder.visibility = if (recorder.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            }.leadingIcon(R.drawable.ic_material_tune)
+        recorder.button("Discover Hikvision streams") {
             validate {
                 if (options.endpoint().first.isEmpty()) {
                     search.start()
@@ -114,9 +119,6 @@ class SettingsActivity : Activity() {
                     discoverCameras()
                 }
             }
-        }
-        screen.button(getString(R.string.settings_advanced_recorder)) {
-            recorder.visibility = if (recorder.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         }
         recorder.editComposite(this, { config.compositeCamera }) { config = config.copy(compositeCamera = it) }
         recorder.button("Add Hikvision channel templates") {
@@ -130,6 +132,11 @@ class SettingsActivity : Activity() {
                 this,
                 config.cameras,
                 onUpdated = { config = config.copy(cameras = it) },
+                onRescan = {
+                    validate {
+                        if (options.endpoint().first.isEmpty()) search.start() else discoverCameras(rescan = true)
+                    }
+                },
                 onSelected = { index, camera ->
                     when {
                         savedConfig.cameras.getOrNull(index) != camera -> {
@@ -148,21 +155,52 @@ class SettingsActivity : Activity() {
         if (config.host.isEmpty() && config.cameras.isEmpty()) search.start()
     }
 
-    private fun discoverCameras(address: String? = null) =
-        validate {
-            val (savedHost, port) = options.endpoint()
-            val host = address ?: savedHost
-            require(host.isNotEmpty()) { "Choose a recorder or enter its address first." }
-            discovery.prompt(host, port, config.cameras) { cameras, identity, composite ->
-                options.chooseRecorder(host)
-                if (identity != null) {
-                    config = config.copy(host = host, port = port, recorderIdentity = identity, autoRediscovery = true)
-                    options.updateRecorderApproval(config)
+    private fun discoverCameras(
+        address: String? = null,
+        rescan: Boolean = false,
+    ) = validate {
+        val (savedHost, port) = options.endpoint()
+        val host = address ?: savedHost
+        require(host.isNotEmpty()) { "Choose a recorder or enter its address first." }
+        val quickSetup = address != null && config.cameras.isEmpty() && config.compositeCamera == null
+        if (rescan) {
+            discovery.rescan(host, port, savedConfig.cameras) { cameras ->
+                validate {
+                    val draft = config
+                    val changed = savedConfig.copy(cameras = savedConfig.cameras + cameras).validated()
+                    if (persist(changed, "New cameras added and saved.")) {
+                        config = draft
+                        options.updateRecorderApproval(draft)
+                        cameraList.update(draft.cameras + newCameraFeeds(draft.cameras, cameras))
+                    }
                 }
-                config = config.withDiscoveredComposite(composite)
-                cameraList.update(cameras)
+            }
+            return@validate
+        }
+        val mode = if (quickSetup) RecorderDiscoveryMode.SETUP else RecorderDiscoveryMode.MANUAL
+        discovery.prompt(host, port, config.cameras, mode) { cameras, identity, composite, discoveredPort ->
+            options.chooseRecorder(host, discoveredPort)
+            if (identity != null) {
+                config =
+                    config.copy(
+                        host = host,
+                        port = discoveredPort,
+                        recorderIdentity = identity,
+                        autoRediscovery = true,
+                    )
+                options.updateRecorderApproval(config)
+            }
+            config = config.withDiscoveredComposite(composite)
+            cameraList.update(cameras)
+            if (quickSetup && persist(options.read(config), "Cameras set up and saved.")) {
+                if (Settings.canDrawOverlays(this)) {
+                    command(OverlayService.OPEN_GRID)
+                } else {
+                    openOverlayPermission()
+                }
             }
         }
+    }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val returnsToGrid =
@@ -348,8 +386,8 @@ private fun LinearLayout.editComposite(
     current: () -> CameraConfig?,
     onChange: (CameraConfig?) -> Unit,
 ) {
-    button("Edit combined view") {
-        activity.editCameraProfile("Combined view (Channel Zero)", current()) { composite ->
+    button("Edit recorder’s combined view") {
+        activity.editCameraProfile("Recorder’s combined view", current()) { composite ->
             onChange(composite)
             activity.notifyUser("Save settings to apply the combined view changes.")
         }

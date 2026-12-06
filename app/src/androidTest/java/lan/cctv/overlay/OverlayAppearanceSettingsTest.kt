@@ -1,11 +1,14 @@
 package lan.cctv.overlay
 
+import android.view.View
+import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -42,9 +45,11 @@ class OverlayAppearanceSettingsTest {
             val options = OverlayOptions(form, form, form, source)
             assertEquals("Large (50%)", form.spinnerFor("Overlay size").selectedItem)
 
-            val composite = form.spinnerFor("Channel Zero aspect ratio")
-            val individual = form.spinnerFor("Individual camera aspect ratio")
-            val quality = form.spinnerFor("Fullscreen grid quality")
+            val advancedAppearance = form.expandAdvanced("Advanced appearance")
+            val advancedPlayback = form.expandAdvanced("Advanced playback")
+            val composite = advancedAppearance.spinnerFor("Recorder’s combined view aspect ratio")
+            val individual = advancedAppearance.spinnerFor("Individual camera aspect ratio")
+            val quality = advancedPlayback.spinnerFor("Fullscreen grid quality")
             assertEquals("16:9", composite.selectedItem)
             assertEquals("16:9", individual.selectedItem)
             assertEquals("Balanced (one main)", quality.selectedItem)
@@ -65,11 +70,20 @@ class OverlayAppearanceSettingsTest {
             val source = OverlayConfig()
             val form = settingsColumn(instrumentation.targetContext)
             val options = OverlayOptions(form, form, form, source)
-            val cycle = form.spinnerFor(form.context.getString(R.string.camera_page_cycle))
+            val cycle = form.expandAdvanced("Advanced appearance").spinnerFor(form.context.getString(R.string.camera_page_cycle))
             assertEquals("Off", cycle.selectedItem)
             cycle.select("Every 30 seconds")
             assertEquals(PageCycleInterval.THIRTY_SECONDS, options.read(source).pageCycleInterval)
         }
+    }
+
+    private fun LinearLayout.expandAdvanced(title: String): LinearLayout {
+        val button = (0 until childCount).map(::getChildAt).filterIsInstance<Button>().first { it.text == title }
+        val section = getChildAt(indexOfChild(button) + 1) as LinearLayout
+        assertEquals(View.GONE, section.visibility)
+        assertTrue(button.performClick())
+        assertEquals(View.VISIBLE, section.visibility)
+        return section
     }
 
     private fun LinearLayout.spinnerFor(label: String): Spinner {
