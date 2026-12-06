@@ -13,8 +13,8 @@ android {
         applicationId = "lan.cctv.overlay"
         minSdk = if (providers.gradleProperty("fireOs6").orNull == "true") 25 else 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.3.6"
+        versionCode = 10
+        versionName = "0.3.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         providers.gradleProperty("targetAbi").orNull?.let { abi ->
             require(abi in setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")) { "Unsupported targetAbi" }

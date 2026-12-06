@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.7
 
 - Simplified first-time recorder sign-in, including automatic RTSP port detection and saving discovered cameras.
 - Added recorder rescanning and manual entry to Add camera.

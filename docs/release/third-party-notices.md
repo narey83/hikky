@@ -1,4 +1,4 @@
-# Hikky v0.3.6 third-party notices and source inventory
+# Hikky v0.3.7 third-party notices and source inventory
 
 Hikky’s original code is licensed under GPL-3.0-or-later. Third-party components retain their own licences. Google Material Icons were adapted from the upstream revision listed in the bundled Apache 2.0 attribution.
 
@@ -21,6 +21,6 @@ The tagged build derives the ARMv7 contrib revision from source history. That re
 
 ## Source and build instructions
 
-Download the source bundle alongside the signed APKs from the [Hikky release](https://github.com/narey83/hikky/releases/tag/v0.3.6-signed). It contains the Hikky source and Gradle wrapper, upstream source archives, original notices collected from the contrib archives, and instructions for rebuilding. Both release APKs also carry the Hikky, VideoLAN, and Material Icons licence texts under `assets/licenses/`.
+Download the source bundle alongside the signed APKs from the [Hikky release](https://github.com/narey83/hikky/releases/tag/v0.3.7). It contains the Hikky source and Gradle wrapper, upstream source archives, original notices collected from the contrib archives, and instructions for rebuilding. Both release APKs also carry the Hikky, VideoLAN, and Material Icons licence texts under `assets/licenses/`.
 
 The current release uses the Maven binary unchanged. The bundle is prepared from the upstream recipes and their pinned source inputs. A bit-for-bit rebuild of the Maven native binary has not been performed.
