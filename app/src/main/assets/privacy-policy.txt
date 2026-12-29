@@ -1,0 +1,19 @@
+Hikky privacy policy
+Effective 29 December 2026
+
+Hikky is developed by John Narey. For privacy and support questions, contact john.narey@gmail.com.
+
+Camera and recorder data
+Hikky sends discovery and playback requests to devices on your local network, including authentication requests to the recorder you configure. Camera addresses and saved recorder credentials are stored in encrypted app storage on the TV. Hikky displays the live video on your TV. Hikky does not record the video or send it to the developer or an external service.
+
+Recorder discovery
+If you approve a recorder for automatic IP recovery, Hikky stores its identity locally so it can recognise the recorder when its address changes.
+
+Remote shortcut and Keep text clear
+The optional Hikky accessibility service uses the remote button you configure to control camera views and settings. When you turn on Keep text clear and show the compact overlay, the service checks whether visible elements in the active app contain text and uses their on-screen positions to move the overlay. It does not retain the text or a history of key presses, or send this information off the TV. You can turn off Keep text clear in Hikky or disable the service in Android Accessibility.
+
+Diagnostics and exports
+Hikky keeps a limited diagnostic history in memory, which you can clear in Debug logs. If you export logs or settings, you choose the destination and whether to share the file. Settings exports omit recorder credentials but can include camera names and private network addresses.
+
+Deleting data
+Clear Hikky’s app data in Android TV settings or uninstall the app to remove its stored settings and credentials. Delete any separately exported files from their chosen destination.

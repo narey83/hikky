@@ -1,6 +1,7 @@
 package lan.cctv.overlay
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Typeface
 import android.os.Build
 import android.view.Gravity
@@ -153,6 +154,20 @@ internal class SettingsMenu(
                 setTextColor(activity.getColor(R.color.settings_muted))
             }
             page.label(value).apply { setPadding(0, 0, 0, dp(MENU_PADDING_DP)) }
+        }
+        val privacyTitle = activity.getString(R.string.settings_privacy_policy)
+        page.button(privacyTitle) {
+            val policy =
+                activity.assets
+                    .open("privacy-policy.txt")
+                    .bufferedReader()
+                    .use { it.readText() }
+            AlertDialog
+                .Builder(activity)
+                .setTitle(privacyTitle)
+                .setMessage(policy)
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
         }
     }
 

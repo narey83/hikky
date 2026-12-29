@@ -24,6 +24,7 @@
     <string name="settings_about">About Hikky</string>
     <string name="settings_version">Version</string>
     <string name="settings_developer">Developer</string>
+    <string name="settings_privacy_policy">Privacy policy</string>
     <string name="settings_repository">Source repository</string>
     <string name="hikky_version">v%1$s</string>
     <string name="hikky_developer" translatable="false">John Narey</string>

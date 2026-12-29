@@ -49,6 +49,11 @@ class SettingsRemoteSmokeTest {
             assertTrue(device.hasObject(By.text("https://github.com/narey83/hikky")))
             val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
             assertTrue(device.findObjects(By.text("v$version")).size == 2)
+            assertTrue(device.pressDPadRight())
+            assertFocused(device, "Privacy policy")
+            assertTrue(device.pressDPadCenter())
+            assertTrue(device.wait(Until.hasObject(By.textContains("Camera and recorder data")), FOCUS_TIMEOUT_MS))
+            device.pressBack()
         } finally {
             device.pressBack()
         }
