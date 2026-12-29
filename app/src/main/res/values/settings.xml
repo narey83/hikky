@@ -6,6 +6,7 @@
     <string name="settings_setup_recorder">3. Find recorder and add cameras</string>
     <string name="settings_setup_later">Close setup</string>
     <color name="settings_background">#101B25</color>
+    <color name="settings_menu_surface">#E6101B25</color>
     <color name="settings_rail">#0A131B</color>
     <color name="settings_text">#F0F7FA</color>
     <color name="settings_muted">#A8BECA</color>
@@ -39,7 +40,6 @@
     <string name="settings_view_named_camera">View %1$s</string>
     <string name="settings_edit_named_camera">Edit %1$s</string>
     <color name="settings_saved">#A9E8C5</color>
-    <string name="settings_save">Save settings</string>
     <string name="settings_geek_view">Geek view</string>
     <string name="settings_saved">Settings saved</string>
 </resources>

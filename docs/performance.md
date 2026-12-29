@@ -68,3 +68,9 @@ Hikky 0.3.6 showed a first frame on all 12 switches across four live cameras. Ea
 | 4 | 2.63 s | 2.80 s | 2.62 s | 2.63 s |
 
 After testing live playback, record first-frame times and frame counts from `CctvVlcPlayback` alongside `dumpsys meminfo`, `dumpsys cpuinfo` and `dumpsys media.resource_manager`. Measure a cold start, two streams over Home, contention with foreground video, a connection interruption and a long run. A decoder declaration is a ceiling advertised by the firmware. It does not establish the number of decoder instances available while another app is playing video.
+
+### Bravia compact overlay refresh
+
+On 7 December 2026, the combined view ran with one playback session over the same YouTube activity on the Bravia. SurfaceFlinger reported a median presentation interval of 500 ms with the previous 2 fps cap and 117 ms with the new 8 fps cap. Hikky process CPU averaged 21.5% and 25.2% of one core respectively, over six two-second intervals per build after discarding the first sample. Both measurements had text avoidance off.
+
+A separate Bravia fixture passed with both options on. It verified top-half placement, moving away from text, hiding when both top corners were blocked, and returning to the preferred corner after clearing the text. The fixture used Android text views. Subtitle detection in individual streaming apps was outside that test.

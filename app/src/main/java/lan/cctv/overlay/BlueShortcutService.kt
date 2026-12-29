@@ -16,6 +16,8 @@ class BlueShortcutService : AccessibilityService() {
     private val fireTv by lazy { isFireTv() }
     private val press = BlueShortcutPress(ViewConfiguration.getLongPressTimeout().toLong())
     private val main = Handler(Looper.getMainLooper())
+    private val taps =
+        BlueTapShortcut({ task, at -> main.postAtTime(task, at) }, main::removeCallbacks, ::performShortcut)
     private val settingsTimer =
         Runnable {
             if (Settings.canDrawOverlays(this) && press.openSettingsWhileHeld(SystemClock.uptimeMillis())) {
@@ -23,12 +25,39 @@ class BlueShortcutService : AccessibilityService() {
             }
         }
 
+    internal var watchingOverlayText = false
+        set(enabled) {
+            val info = serviceInfo ?: return
+            field = enabled
+            info.eventTypes = overlayTextEvents(enabled)
+            serviceInfo = info
+            main.removeCallbacks(sampleText)
+            textSampleQueued = false
+            if (enabled) queueTextSample()
+        }
+    private var textSampleQueued = false
+    private val sampleText =
+        Runnable {
+            textSampleQueued = false
+            OverlayTextMonitor.publish(rootInActiveWindow?.let(::visibleTextAreas).orEmpty())
+        }
+
+    private val queueTextSample = {
+        if (!textSampleQueued) {
+            textSampleQueued = true
+            main.postDelayed(sampleText, TEXT_SAMPLE_DELAY_MS)
+        }
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
+        OverlayTextMonitor.connected(this)
         HikkyLog.debug(TAG, "event=blue_shortcut_connected")
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (watchingOverlayText && event != null) queueTextSample()
+    }
 
     override fun onInterrupt() {
         cancelPress()
@@ -36,58 +65,80 @@ class BlueShortcutService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        main.removeCallbacks(sampleText)
+        OverlayTextMonitor.disconnected(this)
         cancelPress()
         HikkyLog.debug(TAG, "event=blue_shortcut_disconnected")
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
+        main.removeCallbacks(sampleText)
+        OverlayTextMonitor.disconnected(this)
         cancelPress()
         super.onDestroy()
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean =
         when {
-            !BlueShortcutConsent.isGranted(this) || !isShortcutKey(event.keyCode, event.scanCode, fireTv) -> false
+            RemoteShortcutBinding.activeCapture?.key(event) == true -> true
+            !BlueShortcutConsent.isGranted(this) || !RemoteShortcutBinding.matches(this, event, fireTv) -> false
             !Settings.canDrawOverlays(this) && !SettingsBlueShortcut.hasFocus() -> {
                 cancelPress()
                 false
             }
-            event.action == KeyEvent.ACTION_DOWN -> onBlueDown(event)
-            event.action == KeyEvent.ACTION_UP -> onBlueUp(event)
-            else -> false
+            !fireTv && event.action == KeyEvent.ACTION_DOWN ->
+                taps.down(event.downTime, event.repeatCount, SettingsBlueShortcut.hasFocus())
+            !fireTv && event.action == KeyEvent.ACTION_UP ->
+                taps.up(event.downTime, event.eventTime, event.isCanceled)
+            else -> onMenuEvent(event)
         }
 
     private fun cancelPress() {
         main.removeCallbacks(settingsTimer)
         press.reset()
+        taps.reset()
     }
 
-    private fun onBlueDown(event: KeyEvent): Boolean {
-        if (press.down(event.downTime, event.repeatCount, SettingsBlueShortcut.hasFocus())) {
-            main.removeCallbacks(settingsTimer)
-            main.postAtTime(settingsTimer, event.downTime + press.settingsHoldMs)
+    private fun onMenuEvent(event: KeyEvent): Boolean =
+        when (event.action) {
+            KeyEvent.ACTION_DOWN -> {
+                if (press.down(event.downTime, event.repeatCount, SettingsBlueShortcut.hasFocus())) {
+                    main.removeCallbacks(settingsTimer)
+                    main.postAtTime(settingsTimer, event.downTime + press.settingsHoldMs)
+                }
+                press.tracks(event.downTime)
+            }
+            KeyEvent.ACTION_UP -> {
+                val tracked = press.tracks(event.downTime)
+                if (tracked) {
+                    main.removeCallbacks(settingsTimer)
+                    press.up(event.downTime, event.eventTime, event.isCanceled)?.let(::performShortcut)
+                }
+                tracked
+            }
+            else -> false
         }
-        return press.tracks(event.downTime)
-    }
 
-    private fun onBlueUp(event: KeyEvent): Boolean {
-        if (!press.tracks(event.downTime)) return false
-        main.removeCallbacks(settingsTimer)
-        when (press.up(event.downTime, event.eventTime, event.isCanceled)) {
-            BlueShortcutAction.TOGGLE -> {
-                HikkyLog.debug(TAG, "event=blue_shortcut_pressed")
-                OverlayService.command(this, OverlayService.TOGGLE)
+    private fun performShortcut(action: BlueShortcutAction) {
+        val inSettings = SettingsBlueShortcut.hasFocus()
+        if (action == BlueShortcutAction.EXIT_SETTINGS) {
+            SettingsBlueShortcut.exit()
+        } else if (Settings.canDrawOverlays(this)) {
+            when (action) {
+                BlueShortcutAction.TOGGLE -> {
+                    HikkyLog.debug(TAG, "event=blue_shortcut_pressed")
+                    OverlayService.command(this, OverlayService.TOGGLE)
+                }
+                BlueShortcutAction.FULLSCREEN -> {
+                    HikkyLog.debug(TAG, "event=blue_shortcut_fullscreen_requested")
+                    if (!fireTv && inSettings) SettingsBlueShortcut.exit()
+                    OverlayService.command(this, if (fireTv) OverlayService.INTERACT else OverlayService.OPEN_GRID)
+                }
+                BlueShortcutAction.SETTINGS -> if (!inSettings) openSettings()
+                BlueShortcutAction.EXIT_SETTINGS -> Unit
             }
-            BlueShortcutAction.FULLSCREEN -> {
-                HikkyLog.debug(TAG, "event=blue_shortcut_held")
-                OverlayService.command(this, OverlayService.INTERACT)
-            }
-            BlueShortcutAction.SETTINGS -> openSettings()
-            BlueShortcutAction.EXIT_SETTINGS -> SettingsBlueShortcut.exit()
-            null -> Unit
         }
-        return true
     }
 
     private fun openSettings() {
@@ -107,11 +158,12 @@ class BlueShortcutService : AccessibilityService() {
     }
 
     private companion object {
+        const val TEXT_SAMPLE_DELAY_MS = 250L
         const val TAG = "CctvOverlay"
     }
 }
 
-private const val LINUX_BLUE_SCAN_CODE = 401
+internal const val LINUX_BLUE_SCAN_CODE = 401
 
 internal fun Context.isFireTv(): Boolean = packageManager.hasSystemFeature("amazon.hardware.fire_tv")
 
@@ -119,13 +171,17 @@ internal fun isShortcutKey(
     keyCode: Int,
     scanCode: Int,
     fireTv: Boolean,
-): Boolean =
-    if (fireTv) {
-        keyCode == KeyEvent.KEYCODE_MENU
-    } else {
-        keyCode == KeyEvent.KEYCODE_PROG_BLUE ||
-            (keyCode == KeyEvent.KEYCODE_UNKNOWN && scanCode == LINUX_BLUE_SCAN_CODE)
-    }
+    selected: Int? = null,
+): Boolean {
+    val expected = selected ?: if (fireTv) KeyEvent.KEYCODE_MENU else KeyEvent.KEYCODE_PROG_BLUE
+    val code =
+        if (keyCode == KeyEvent.KEYCODE_UNKNOWN && scanCode == LINUX_BLUE_SCAN_CODE) {
+            KeyEvent.KEYCODE_PROG_BLUE
+        } else {
+            keyCode
+        }
+    return code == expected
+}
 
 internal enum class BlueShortcutAction { TOGGLE, FULLSCREEN, SETTINGS, EXIT_SETTINGS }
 

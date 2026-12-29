@@ -55,7 +55,17 @@ internal class OverlayRemoteControls(
             } else {
                 context.getString(R.string.camera_page, page.index + 1, page.pageCount)
             }
-        val all = row.remoteButton(title, R.drawable.ic_material_dashboard) { actions.onSelection(null) }
+        val inGrid = catalog.selectedIndex == null
+        val all =
+            row
+                .remoteButton(title, R.drawable.ic_material_dashboard) {
+                    if (!inGrid) actions.onSelection(null)
+                }.apply {
+                    isSelected = inGrid
+                    isEnabled = !isSelected
+                    isFocusable = isEnabled
+                    isFocusableInTouchMode = isEnabled
+                }
         camerasButton =
             row.remoteButton(context.getString(R.string.fullscreen_cameras), R.drawable.ic_material_videocam) {
                 if (!closeCameraPicker()) openCameraPicker()
@@ -102,24 +112,25 @@ internal class OverlayRemoteControls(
                     actions.onGroup(catalog.nextGroup())
                 }
             }
-        val returnButton =
-            row.remoteButton(
-                "Return to overlay",
-                R.drawable.ic_material_picture_in_picture_alt,
-                actions.onReturn,
-            )
         val settings =
             row.remoteButton(
                 context.getString(R.string.fullscreen_settings),
                 R.drawable.ic_material_settings,
                 actions.onSettings,
             )
-        val buttons = listOfNotNull(all, camerasButton, previous, next, group, returnButton, settings)
+        val exit =
+            row.remoteButton(
+                context.getString(R.string.fullscreen_exit),
+                R.drawable.ic_material_close,
+                actions.onReturn,
+            )
+        camerasButton.isEnabled = cameraButtons.isNotEmpty()
+        camerasButton.isFocusable = camerasButton.isEnabled
+        val buttons = listOfNotNull(all, camerasButton, previous, next, group, settings, exit).filter(View::isEnabled)
         buttons.forEachIndexed { index, button ->
             button.nextFocusLeftId = buttons.getOrElse(index - 1) { button }.id
             button.nextFocusRightId = buttons.getOrElse(index + 1) { button }.id
         }
-        camerasButton.isEnabled = cameraButtons.isNotEmpty()
         camerasButton.isSelected = catalog.selectedIndex != null
         camerasButton.setOnKeyListener { _, keyCode, event ->
             if (keyCode != KeyEvent.KEYCODE_DPAD_UP) {
@@ -133,7 +144,6 @@ internal class OverlayRemoteControls(
             button.nextFocusUpId = cameraButtons.getOrElse(index - 1) { button }.id
             button.nextFocusDownId = cameraButtons.getOrElse(index + 1) { camerasButton }.id
         }
-        all.isSelected = catalog.selectedIndex == null
 
         descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         addView(cameraPicker, LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
@@ -148,7 +158,7 @@ internal class OverlayRemoteControls(
             },
             LayoutParams(MATCH_PARENT, WRAP_CONTENT),
         )
-        preferredFocus = if (camerasButton.isSelected) camerasButton else all
+        preferredFocus = if (camerasButton.isEnabled) camerasButton else buttons.first()
         post(::restoreFocusIfNeeded)
     }
 

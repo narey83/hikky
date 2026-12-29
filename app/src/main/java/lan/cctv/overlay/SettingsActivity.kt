@@ -13,6 +13,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityManager
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.lang.ref.WeakReference
@@ -56,6 +57,11 @@ class SettingsActivity : Activity() {
         render()
     }
 
+    override fun onPause() {
+        if (::options.isInitialized && currentFocus is EditText) applySettings()
+        super.onPause()
+    }
+
     override fun onDestroy() {
         saveFeedback.reset()
         documents.close()
@@ -63,9 +69,11 @@ class SettingsActivity : Activity() {
         super.onDestroy()
     }
 
+    private var menu: SettingsMenu? = null
+
     private fun render() {
         saveFeedback.reset()
-        val menu = SettingsMenu(this)
+        val menu = SettingsMenu(this).also { this.menu = it }
         val live = menu.section(R.string.settings_live, R.drawable.ic_material_visibility)
         screen = menu.section(R.string.settings_cameras, R.drawable.ic_material_videocam)
         val appearance = menu.section(R.string.settings_appearance, R.drawable.ic_material_tune)
@@ -75,7 +83,15 @@ class SettingsActivity : Activity() {
 
         live.overlayControls { command(it) }
         val recorder = settingsColumn(this)
-        options = OverlayOptions(recorder, appearance, playback, config)
+        options =
+            OverlayOptions(recorder, appearance, playback, config) {
+                if (Settings.canDrawOverlays(this)) {
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(Intent(this, OverlayResizeActivity::class.java), RESIZE_OVERLAY_REQUEST)
+                } else {
+                    openOverlayPermission()
+                }
+            }
         populateCameras(recorder)
         val setup = { showSetup { menu.selectSection(screen) } }
         system.button(getString(R.string.settings_setup_title), setup).leadingIcon(R.drawable.ic_material_tune)
@@ -94,8 +110,9 @@ class SettingsActivity : Activity() {
             .button(getString(R.string.settings_geek_view)) { command(OverlayService.GEEK) }
             .leadingIcon(R.drawable.ic_material_assessment)
         advanced.diagnostics { savedConfig }
-        saveFeedback.addTo(appearance, ::save)
-        saveFeedback.addTo(playback, ::save)
+        saveFeedback.addTo(appearance)
+        saveFeedback.addTo(playback)
+        options.onChange { applySettings() }
         menu.addAbout(about)
         setContentView(menu.root)
         menu.selectFirst()
@@ -120,7 +137,9 @@ class SettingsActivity : Activity() {
                 }
             }
         }
-        recorder.editComposite(this, { config.compositeCamera }) { config = config.copy(compositeCamera = it) }
+        recorder.editComposite(this, { config.compositeCamera }) {
+            applySettings(config.copy(compositeCamera = it))
+        }
         recorder.button("Add Hikvision channel templates") {
             promptForTemplates(options, { config.cameras }, cameraList::update)
         }
@@ -131,7 +150,7 @@ class SettingsActivity : Activity() {
             SettingsCameraList(
                 this,
                 config.cameras,
-                onUpdated = { config = config.copy(cameras = it) },
+                onUpdated = { applySettings(config.copy(cameras = it)) },
                 onRescan = {
                     validate {
                         if (options.endpoint().first.isEmpty()) search.start() else discoverCameras(rescan = true)
@@ -140,7 +159,7 @@ class SettingsActivity : Activity() {
                 onSelected = { index, camera ->
                     when {
                         savedConfig.cameras.getOrNull(index) != camera -> {
-                            notifyUser("Save this camera before viewing it.")
+                            notifyUser("This camera could not be applied.")
                         }
                         !Settings.canDrawOverlays(this) -> openOverlayPermission()
                         else -> {
@@ -151,7 +170,7 @@ class SettingsActivity : Activity() {
                 },
             )
         screen.addView(cameraList.content)
-        saveFeedback.addTo(screen, ::save)
+        saveFeedback.addTo(screen)
         if (config.host.isEmpty() && config.cameras.isEmpty()) search.start()
     }
 
@@ -165,70 +184,74 @@ class SettingsActivity : Activity() {
         val quickSetup = address != null && config.cameras.isEmpty() && config.compositeCamera == null
         if (rescan) {
             discovery.rescan(host, port, savedConfig.cameras) { cameras ->
-                validate {
-                    val draft = config
-                    val changed = savedConfig.copy(cameras = savedConfig.cameras + cameras).validated()
-                    if (persist(changed, "New cameras added and saved.")) {
-                        config = draft
-                        options.updateRecorderApproval(draft)
-                        cameraList.update(draft.cameras + newCameraFeeds(draft.cameras, cameras))
-                    }
-                }
+                val merged = config.cameras + newCameraFeeds(config.cameras, cameras)
+                if (applySettings(config.copy(cameras = merged))) cameraList.display(merged)
             }
             return@validate
         }
         val mode = if (quickSetup) RecorderDiscoveryMode.SETUP else RecorderDiscoveryMode.MANUAL
         discovery.prompt(host, port, config.cameras, mode) { cameras, identity, composite, discoveredPort ->
             options.chooseRecorder(host, discoveredPort)
-            if (identity != null) {
-                config =
-                    config.copy(
+            val discovered =
+                config
+                    .copy(
                         host = host,
                         port = discoveredPort,
                         recorderIdentity = identity,
-                        autoRediscovery = true,
-                    )
-                options.updateRecorderApproval(config)
-            }
-            config = config.withDiscoveredComposite(composite)
-            cameraList.update(cameras)
-            if (quickSetup && persist(options.read(config), "Cameras set up and saved.")) {
-                if (Settings.canDrawOverlays(this)) {
-                    command(OverlayService.OPEN_GRID)
-                } else {
-                    openOverlayPermission()
+                        autoRediscovery = identity != null,
+                        cameras = cameras,
+                    ).withDiscoveredComposite(composite)
+            options.updateRecorderApproval(discovered)
+            if (applySettings(discovered)) {
+                cameraList.display(cameras)
+                if (quickSetup) {
+                    if (Settings.canDrawOverlays(this)) command(OverlayService.OPEN_GRID) else openOverlayPermission()
                 }
+            } else {
+                options.chooseRecorder(config.host, config.port)
+                options.updateRecorderApproval(config)
             }
         }
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val returnsToGrid =
-            intent.getBooleanExtra(EXTRA_RETURN_TO_GRID, false) &&
-                savedConfig.cameras.any(CameraConfig::enabled) &&
-                Settings.canDrawOverlays(this)
+        if (menu?.returnToRail(event, currentFocus) == true) return true
         val backToGrid = event.keyCode == KeyEvent.KEYCODE_BACK && returnsToGrid
         val remoteShortcut =
-            isShortcutKey(event.keyCode, event.scanCode, fireTv) &&
+            RemoteShortcutBinding.matches(this, event, fireTv) &&
                 (!fireTv || BlueShortcutConsent.isGranted(this))
-        if (!backToGrid && !remoteShortcut) return super.dispatchKeyEvent(event)
-        val duration = event.eventTime - event.downTime
-        if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+        val handled = backToGrid || remoteShortcut
+        if (handled && event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
             if (backToGrid) {
                 OverlayService.command(this, OverlayService.OPEN_GRID)
                 finish()
-            } else if (duration in 0L until ViewConfiguration.getLongPressTimeout().toLong()) {
+            } else if (event.eventTime - event.downTime in 0L until ViewConfiguration.getLongPressTimeout().toLong()) {
                 finish()
             }
         }
-        return true
+        return handled || super.dispatchKeyEvent(event)
     }
 
-    private fun save() =
-        validate {
-            val changed = options.read(config)
-            if (persist(changed)) saveFeedback.show()
-        }
+    private val returnsToGrid: Boolean
+        get() =
+            intent.getBooleanExtra(EXTRA_RETURN_TO_GRID, false) &&
+                savedConfig.cameras.any(CameraConfig::enabled) &&
+                Settings.canDrawOverlays(this)
+
+    private fun applySettings(draft: OverlayConfig = config): Boolean =
+        runCatching { options.read(draft) }.fold(
+            onSuccess = { changed ->
+                if (changed == savedConfig) {
+                    true
+                } else {
+                    persist(changed).also { saved -> if (saved) saveFeedback.show() }
+                }
+            },
+            onFailure = { error ->
+                notifyUser(error.message.orEmpty())
+                false
+            },
+        )
 
     private fun persist(
         changed: OverlayConfig,
@@ -240,7 +263,7 @@ class SettingsActivity : Activity() {
                     config = changed
                     savedConfig = changed
                     options.updateRecorderApproval(changed)
-                    OverlayService.command(this, OverlayService.RELOAD)
+                    OverlayService.reloadIfRunning(this)
                     message?.let(::notifyUser)
                 } else {
                     notifyUser("The recorder settings changed in the background. Reopen settings, then try again.")
@@ -260,20 +283,21 @@ class SettingsActivity : Activity() {
         data: Intent?,
     ) {
         super.onActivityResult(requestCode, resultCode, data)
-        documents.handleResult(requestCode, resultCode, data?.data, savedConfig, ::confirmImport)
-    }
-
-    private fun confirmImport(imported: OverlayConfig) {
-        AlertDialog
-            .Builder(this)
-            .setTitle("Replace saved settings?")
-            .setMessage(
-                "Import ${imported.cameras.size} cameras and overlay settings. " +
-                    "Enter camera credentials again after import.",
-            ).setNegativeButton("Cancel", null)
-            .setPositiveButton("Import") { _, _ ->
+        if (requestCode == RESIZE_OVERLAY_REQUEST) {
+            if (resultCode == RESULT_OK) {
+                runCatching(store::load).getOrNull()?.let { updated ->
+                    config = updated
+                    savedConfig = updated
+                    options.updateRecorderApproval(updated)
+                }
+            }
+            return
+        }
+        documents.handleResult(requestCode, resultCode, data?.data, savedConfig) { imported ->
+            confirmImport(imported) {
                 if (persist(imported, "Configuration imported.")) render()
-            }.show()
+            }
+        }
     }
 }
 
@@ -310,7 +334,6 @@ private fun Activity.promptForTemplates(
                 val added = addHikvisionTemplates(cameras(), host, port, channelIds.text.toString())
                 onAdded(added)
                 dialog.dismiss()
-                notifyUser("Templates added. Check the paths and save settings.")
             }
         }
     }
@@ -389,7 +412,6 @@ private fun LinearLayout.editComposite(
     button("Edit recorder’s combined view") {
         activity.editCameraProfile("Recorder’s combined view", current()) { composite ->
             onChange(composite)
-            activity.notifyUser("Save settings to apply the combined view changes.")
         }
     }
 }
@@ -399,10 +421,7 @@ private fun LinearLayout.shortcutSettingsButton() {
         .leadingIcon(R.drawable.ic_material_settings)
 }
 
-internal fun Context.shortcutLabel(): Int {
-    if (isFireTv()) return R.string.fire_menu_shortcut_label
-    return R.string.blue_shortcut_label
-}
+internal fun Context.shortcutLabel(): Int = R.string.remote_shortcut_service_label
 
 internal fun Context.showShortcutSettings() {
     val manager = getSystemService(AccessibilityManager::class.java)
@@ -422,8 +441,9 @@ internal fun Context.showShortcutSettings() {
     AlertDialog
         .Builder(this)
         .setTitle(shortcutLabel())
-        .setMessage(getString(setup, getString(status)))
+        .setMessage(getString(setup, getString(status), RemoteShortcutBinding.label(this)))
         .setNegativeButton(android.R.string.cancel, null)
+        .setNeutralButton(R.string.remote_button_choose) { _, _ -> RemoteShortcutBinding.choose(this) }
         .setPositiveButton(
             if (consent) R.string.blue_shortcut_open_accessibility else R.string.blue_shortcut_agree,
         ) { _, _ ->

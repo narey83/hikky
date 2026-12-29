@@ -92,7 +92,7 @@ class BraviaPlaybackBenchmarkTest {
                             camera.subUrl.ifEmpty { camera.mainUrl },
                             credentials = credentials,
                             timeoutMs = STARTUP_MS,
-                            presentation = PlaybackPresentation(maxOutputFps = COMPOSITE_FPS.takeIf { composite }),
+                            presentation = PlaybackPresentation(maxOutputFps = OverlayService.COMPOSITE_FPS.takeIf { composite }),
                         )
                     var displayed = false
                     players +=
@@ -167,6 +167,5 @@ class BraviaPlaybackBenchmarkTest {
         const val STARTUP_MS = 14_000L
         const val STARTUP_SECONDS = 20L
         const val MAX_ACCOUNT_BYTES = 1_024
-        const val COMPOSITE_FPS = 2
     }
 }

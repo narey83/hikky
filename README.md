@@ -43,7 +43,7 @@ Hikky runs on Android TV and Google TV, with an opt-in build for Fire OS 6. It n
 1. Build and sideload a development APK using the [installation guide](docs/installation.md).
 2. Open **Hikky Setup** and grant **Display over other apps**. The remote shortcut is optional.
 3. In **Cameras & Recorder**, choose your discovered recorder, enter your live-view username and password, and select **Set up cameras**. Hikky finds and saves the cameras automatically.
-4. If your recorder is missing, enter its address and port under **Advanced recorder settings**, then use **Discover Hikvision streams**. Select **Save settings** after manual changes.
+4. If your recorder is missing, enter its address and port under **Advanced recorder settings**, then use **Discover Hikvision streams**.
 
 The setup guide covers [channel discovery, Channel Zero and configuration import](docs/installation.md#configure-and-view-cameras).
 
@@ -51,18 +51,18 @@ The setup guide covers [channel discovery, Channel Zero and configuration import
 
 ### Sony Bravia and compatible Android TV remotes
 
-In Hikky, open **System & Diagnostics → Blue remote shortcut**. Choose **Agree and open Accessibility settings**, then enable **Hikky remote shortcut** under **Installed services** or **Services**. The service is optional and lets Hikky receive the Blue key while another app is open.
+In Hikky, open **System & Diagnostics → Hikky remote shortcut**. Choose **Agree and open Accessibility settings**, then enable **Hikky remote shortcut** under **Installed services** or **Services**. The service is optional and lets Hikky receive the shortcut while another app is open. **Choose remote button** lets you replace Blue with a supported button. Navigation, power, and volume stay available normally.
 
 | Blue button | Action |
 | --- | --- |
 | Tap | Show or hide the compact overlay |
 | Tap in Hikky Settings | Return to the previous screen |
-| Hold briefly, then release | Open interactive fullscreen |
-| Hold for about two seconds | Open Hikky Settings while the button is held |
+| Two quick taps | Open interactive fullscreen |
+| Three quick taps | Open Hikky Settings |
 
 ### Fire TV Stick
 
-Fire TV remotes have a **Menu (☰)** button instead of Blue. On firmware that supports the shortcut, open **System & Diagnostics → Menu remote shortcut**, then enable **Hikky remote shortcut** in Fire TV’s Accessibility settings. While enabled, Menu takes the place of Blue for the actions above and replaces the usual Menu action.
+Fire TV remotes have a **Menu (☰)** button instead of Blue. On firmware that supports the shortcut, open **System & Diagnostics → Hikky remote shortcut**, then enable **Hikky remote shortcut** in Fire TV’s Accessibility settings. While enabled, Menu replaces the usual Menu action. Tap to toggle the overlay, hold briefly and release for fullscreen, or keep holding to open Settings.
 
 On the tested Fire OS 6 Stick, the Accessibility service did not stay enabled. Open **Hikky** from **Apps & Channels** to go directly to the fullscreen grid. Use **Settings** on the fullscreen bar, then **Live Controls → Show overlay** to open the compact overlay.
 
@@ -72,11 +72,11 @@ On the tested Fire OS 6 Stick, the Accessibility service did not stay enabled. O
 | --- | --- |
 | **D-pad** or **OK** in fullscreen | Bring back the controls after they hide |
 | **Up** or **OK** on **Cameras ▴** | Open the camera picker |
-| **Settings** in the fullscreen bar | Open the Hikky menu |
+| **Settings** in the fullscreen bar | Open Hikky Settings over the current app |
 | **Back** from Settings opened via the bar | Return to the fullscreen grid |
-| **Back** in fullscreen | Return to the previous overlay view |
+| **Exit** or **Back** in fullscreen | Return to the previous overlay view |
 
-Use **Overlay Appearance** to choose the compact overlay’s size and corner.
+Use **Overlay Appearance** to choose the compact overlay’s size and corner. Press **Left** or **Right** on a highlighted setting to change it immediately. Press **Back** from a choice to return to the section list. **Camera strip** places two, three, or four individual feeds per row, flush with the chosen top or bottom edge. Extra feeds wrap, and if the TV reaches its simultaneous playback limit, the remaining feeds rotate in every ten seconds. **Keep text clear** uses the optional Hikky Accessibility service to move the overlay away from text that the foreground app exposes. Hikky checks positions on the TV and does not save or share the text. **Keep bottom clear** reserves the lower half for subtitles, including those drawn into the video, and works without Accessibility.
 
 ## Playback and privacy
 

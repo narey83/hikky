@@ -178,48 +178,12 @@ internal class OverlayOptions(
     appearance: LinearLayout,
     playback: LinearLayout,
     config: OverlayConfig,
+    openSizeEditor: () -> Unit = {},
 ) {
     private val host = recorder.field("NVR hostname or IPv4 address", config.host, URL_INPUT)
     private val port = recorder.field("RTSP port", config.port.toString(), InputType.TYPE_CLASS_NUMBER)
 
-    private val position =
-        appearance.spinner(
-            "Overlay corner",
-            listOf("Top left", "Top right", "Bottom left", "Bottom right"),
-            config.position.ordinal,
-        )
-    private val layout =
-        appearance.spinner(
-            "Grid layout",
-            OverlayGrid.entries.map(OverlayGrid::label),
-            config.grid.ordinal,
-        )
-    private val width = OverlayWidthOptions(appearance, config.widthPercent)
-    private val opacity = appearance.numberField("Overlay opacity percent", config.opacityPercent)
-    private val timestamps = appearance.option("Show timestamps", config.showTimestamps)
-    private val advancedAppearance = appearance.advancedSection("Advanced appearance")
-    private val height =
-        advancedAppearance.field(
-            "Overlay height percent (blank is automatic)",
-            config.heightPercent?.toString().orEmpty(),
-            InputType.TYPE_CLASS_NUMBER,
-        )
-    private val compositeAspect =
-        advancedAppearance.aspectOption("Recorder’s combined view aspect ratio", config.compositeAspect)
-    private val individualAspect =
-        advancedAppearance.aspectOption("Individual camera aspect ratio", config.individualAspect)
-    private val pageCycle =
-        advancedAppearance.spinner(
-            appearance.context.getString(R.string.camera_page_cycle),
-            PageCycleInterval.entries.map { interval ->
-                if (interval == PageCycleInterval.OFF) {
-                    appearance.context.getString(R.string.camera_page_cycle_off)
-                } else {
-                    appearance.context.getString(R.string.camera_page_cycle_seconds, interval.seconds)
-                }
-            },
-            config.pageCycleInterval.ordinal,
-        )
+    private val overlayAppearance = OverlayAppearanceOptions(appearance, config, openSizeEditor)
 
     private val useComposite = playback.option("Recorder’s combined view", config.useComposite)
 
@@ -251,6 +215,15 @@ internal class OverlayOptions(
                 config.autoRediscovery,
             ).apply { isEnabled = config.recorderIdentity?.digestRealmHash != null }
 
+    fun onChange(apply: () -> Unit) {
+        overlayAppearance.onChange(apply)
+        listOf(host, port, timeout).forEach { it.applyWhenEditingEnds(apply) }
+        listOf(useComposite, reconnect, onBoot, suspend, autoRediscovery).forEach { option ->
+            option.setOnClickListener { apply() }
+        }
+        listOf(largeGridQuality, transport).forEach { it.applyWhenSelected(apply) }
+    }
+
     fun chooseRecorder(
         address: String,
         rtspPort: Int,
@@ -267,6 +240,7 @@ internal class OverlayOptions(
     fun updateRecorderApproval(config: OverlayConfig) {
         autoRediscovery.isEnabled = config.recorderIdentity?.digestRealmHash != null
         autoRediscovery.isChecked = config.autoRediscovery
+        overlayAppearance.updateCameraCount(config)
     }
 
     fun read(config: OverlayConfig): OverlayConfig {
@@ -277,12 +251,6 @@ internal class OverlayOptions(
             .copy(
                 host = updatedHost,
                 port = updatedPort,
-                position = OverlayPosition.entries[position.selectedItemPosition],
-                widthPercent = width.read(),
-                heightPercent = if (height.text.isEmpty()) null else height.number("Overlay height"),
-                opacityPercent = opacity.number("Overlay opacity"),
-                grid = OverlayGrid.entries[layout.selectedItemPosition],
-                showTimestamps = timestamps.isChecked,
                 standbySuspension = suspend.isChecked,
                 startOnBoot = onBoot.isChecked,
                 timeoutMs = timeout.number("Timeout"),
@@ -291,20 +259,11 @@ internal class OverlayOptions(
                 recorderIdentity = approvedIdentity,
                 autoRediscovery = approvedIdentity != null && autoRediscovery.isChecked,
                 useComposite = useComposite.isChecked,
-                compositeAspect = DisplayAspect.entries[compositeAspect.selectedItemPosition],
-                individualAspect = DisplayAspect.entries[individualAspect.selectedItemPosition],
                 largeGridQuality = LargeGridQuality.entries[largeGridQuality.selectedItemPosition],
-                pageCycleInterval = PageCycleInterval.entries[pageCycle.selectedItemPosition],
-            ).validated()
+            ).let(overlayAppearance::read)
+            .validated()
     }
 }
-
-private val aspectLabels = DisplayAspect.entries.map(DisplayAspect::label)
-
-private fun LinearLayout.aspectOption(
-    title: String,
-    aspect: DisplayAspect,
-): Spinner = spinner(title, aspectLabels, aspect.ordinal)
 
 internal fun Context.validate(edit: () -> Unit) {
     try {

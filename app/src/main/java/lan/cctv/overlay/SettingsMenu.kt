@@ -4,11 +4,13 @@ import android.app.Activity
 import android.graphics.Typeface
 import android.os.Build
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 
 private const val SETTINGS_ICON_GAP_DP = 8
@@ -38,7 +40,7 @@ internal class SettingsMenu(
                 return target
             }
         }.apply {
-            setBackgroundColor(activity.getColor(R.color.settings_background))
+            setBackgroundColor(activity.getColor(R.color.settings_menu_surface))
         }
     private val rail =
         settingsColumn(activity).apply {
@@ -111,6 +113,7 @@ internal class SettingsMenu(
                 background = activity.getDrawable(R.drawable.settings_nav_item)
                 setTextColor(activity.getColor(R.color.settings_text))
                 leadingIcon(icon)
+                setOnFocusChangeListener { _, focused -> if (focused && !page.isShown) select(page) }
                 textSize = NAV_SP
                 setPadding(dp(MENU_PADDING_DP), 0, dp(MENU_PADDING_DP), 0)
             }
@@ -126,6 +129,16 @@ internal class SettingsMenu(
     fun selectSection(page: LinearLayout) {
         select(page)
         activeTab?.requestFocus()
+    }
+
+    fun returnToRail(
+        event: KeyEvent,
+        focused: View?,
+    ): Boolean {
+        val adjusting = focused is DpadChoice || focused is SeekBar
+        if (event.keyCode != KeyEvent.KEYCODE_BACK || !adjusting) return false
+        if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) activeTab?.requestFocus()
+        return true
     }
 
     fun addAbout(page: LinearLayout) {

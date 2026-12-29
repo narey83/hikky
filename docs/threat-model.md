@@ -27,4 +27,4 @@ LibVLC validates the initial destination against a local address before opening 
 
 Automatic IP recovery is opt-in. It matches the approved SADP serial on the same IPv4 subnet and checks the pinned Digest realm without credentials before changing the address. The playback client repeats the credential-free realm check before reconnecting. Neither identifier authenticates the NVR cryptographically. Keep discovery and playback on a trusted network.
 
-The optional remote Accessibility service requests key filtering only. It handles Blue when overlay permission is present, and does not retrieve or process window content. Android Settings enforces enablement and consent.
+The optional Hikky Accessibility service handles the configured remote shortcut when overlay permission is present. **Keep text clear** is off by default. When enabled and the compact overlay is visible, the service checks the screen bounds of visible text exposed by the active app. It processes those bounds locally and does not save, log or share text. Android Settings controls service enablement.

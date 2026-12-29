@@ -1,5 +1,10 @@
 # Project milestones
 
+- [x] Verify the Bravia’s in-place Google Play update to 0.3.8. The saved recorder login played all four software-decoded fullscreen feeds, the compact combined view rendered, and YouTube presented new frames after returning from the grid.
+- [x] Publish the signed YouTube compatibility fix as Hikky 0.3.8 (version code 11) to Google Play internal testing.
+- [x] Verify YouTube cold launch and frame progression after switching from the Bravia software-decoded fullscreen grid to the compact overlay in a side-by-side build.
+- [x] Verify live playback on the Bravia with Play-installed Hikky 0.3.7. Four independent fullscreen sessions rendered first frames in 3.35–5.70 seconds, and the compact recorder-combined session rendered its first frame in 1.69 seconds. Physical Blue input remains a separate check.
+- [x] Verify the Bravia migration backup without the firmware document picker. Exported four camera entries without credentials, then imported them into Play-installed Hikky 0.3.7 using the private backup helper.
 - [ ] Reproducible command-line setup. Acceptance requires building the debug APK from a clean checkout and running the quality gates.
 - [x] Wireless ADB and hardware inventory. Acceptance requires an authorised Sony connection, device capabilities and reusable scripts.
 - [x] Deploy the dedicated overlay proof before implementing live playback.
@@ -7,6 +12,12 @@
 - [x] Core app after proof deployment. Acceptance requires independent configurable cameras, main/substream selection, RTSP transport, authentication, timeout and reconnect, protected settings and redacted diagnostics.
 - [x] Implement TV controls and overlay lifecycle. D-pad navigation and persistent Windows passed.
 - [x] Verify Blue tap and interactive hold on the Bravia.
+- [ ] Verify the new one-, two-, and three-tap Blue shortcuts using the physical Bravia remote. Tap recognition is covered by unit tests.
+- [x] Verify compact overlay text avoidance and top-half placement on the Bravia with a controlled text fixture. Measure the combined view cadence and CPU cost.
+- [x] Verify that a two-row camera strip meets the top and bottom screen edges on the Bravia.
+- [x] Verify on the Bravia that highlighting a settings section opens it and changing a focused overlay option persists immediately.
+- [x] Verify that fullscreen Grid is skipped by D-pad focus when already active and Exit returns to the compact overlay.
+- [x] Verify on the Bravia that YouTube remains visible and advances behind Hikky Settings.
 - [x] Verify fullscreen controls hide and return with OK on the Android TV emulator.
 - [x] Verify fullscreen camera button counts on full and partial pages. Confirm Geek view opens from System & diagnostics on the emulator.
 - [x] Verify Geek view fills the Fire Stick display and reports all four active camera sessions.

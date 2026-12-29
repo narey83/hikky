@@ -34,7 +34,11 @@ class SettingsCameraInventoryTest {
         lateinit var inventory: SettingsCameraList
         try {
             instrumentation.runOnMainSync {
-                inventory = SettingsCameraList(activity, initial, { updated = it }, { _, _ -> }, {})
+                inventory =
+                    SettingsCameraList(activity, initial, { cameras ->
+                        updated = cameras
+                        true
+                    }, { _, _ -> }, {})
                 activity.setContentView(inventory.content)
             }
             instrumentation.waitForIdleSync()

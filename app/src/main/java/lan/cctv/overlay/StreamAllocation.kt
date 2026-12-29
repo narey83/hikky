@@ -8,13 +8,14 @@ internal const val MAX_TV_PLAYBACK_SESSIONS = 4
 /** The measured policy caps software as well as hardware work on Android TV. */
 internal class StreamAllocation(
     advertisedHardwareInstances: Int,
+    private val softwareGrid: Boolean = false,
 ) {
     private val hardwareSlots = advertisedHardwareInstances.coerceIn(0, MAX_HARDWARE_REQUESTS)
     private var activeLimit = MAX_TV_PLAYBACK_SESSIONS
     private var preferSubstreams = false
 
     fun gridQuality(requested: LargeGridQuality): LargeGridQuality {
-        if (preferSubstreams) return LargeGridQuality.ALL_SUB
+        if (softwareGrid || preferSubstreams) return LargeGridQuality.ALL_SUB
         return requested
     }
 
@@ -38,22 +39,34 @@ internal class StreamAllocation(
         requested: Int,
         quality: LargeGridQuality,
         reserveForeground: Boolean = false,
+        pagedGrid: Boolean = false,
     ): Int {
         val directSlots = hardwareBudget(reserveForeground)
         val capacity =
-            when (quality) {
-                LargeGridQuality.ALL_MAIN -> directSlots.coerceAtLeast(1)
-                LargeGridQuality.BALANCED -> if (directSlots > 0) MAX_TV_PLAYBACK_SESSIONS else MAX_SOFTWARE_SUBSTREAMS
-                LargeGridQuality.ALL_SUB -> directSlots + MAX_SOFTWARE_SUBSTREAMS
+            when {
+                pagedGrid && softwareGrid -> MAX_TV_PLAYBACK_SESSIONS
+                quality == LargeGridQuality.ALL_MAIN -> directSlots.coerceAtLeast(1)
+                quality == LargeGridQuality.BALANCED ->
+                    if (directSlots > 0) MAX_TV_PLAYBACK_SESSIONS else MAX_SOFTWARE_SUBSTREAMS
+                else -> directSlots + MAX_SOFTWARE_SUBSTREAMS
             }
         return minOf(grid.count, requested, capacity, activeLimit).coerceAtLeast(1)
+    }
+
+    fun cameraStripPageSize(cameraCount: Int): Int {
+        // The strip is opt-in and can add a software substream while keeping one TV decoder free.
+        val capacity =
+            if (hardwareBudget(reserveForeground = true) > 0) MAX_TV_PLAYBACK_SESSIONS else MAX_SOFTWARE_SUBSTREAMS
+        return minOf(cameraCount, activeLimit, capacity).coerceAtLeast(1)
     }
 
     fun tile(
         quality: LargeGridQuality,
         slot: Int,
         reserveForeground: Boolean = false,
+        pagedGrid: Boolean = false,
     ): TileStream {
+        if (pagedGrid && softwareGrid) return TileStream(false, VlcDecodeMode.SOFTWARE)
         val preferMain =
             when (quality) {
                 LargeGridQuality.ALL_MAIN -> true
@@ -94,7 +107,11 @@ internal class StreamAllocation(
                             ?: 0
                     }
                 }.getOrDefault(0)
-            return StreamAllocation(advertised)
+            // On Bravia, the grid can starve the video app underneath it of a hardware decoder.
+            val bravia =
+                Build.MANUFACTURER.equals("Sony", ignoreCase = true) &&
+                    Build.MODEL.startsWith("BRAVIA", ignoreCase = true)
+            return StreamAllocation(advertised, softwareGrid = bravia)
         }
     }
 }
@@ -130,7 +147,12 @@ internal fun OverlayConfig.qualityFor(mode: OverlayMode): LargeGridQuality =
     }
 
 internal fun OverlayConfig.combinedView(mode: OverlayMode): CameraConfig? =
-    compositeCamera.takeIf { useComposite && mode == OverlayMode.COMPACT && cameras.all(CameraConfig::enabled) }
+    compositeCamera.takeIf {
+        useComposite &&
+            mode == OverlayMode.COMPACT &&
+            cameraStrip == CameraStrip.OFF &&
+            cameras.all(CameraConfig::enabled)
+    }
 
 internal fun OverlayConfig.gridFor(
     mode: OverlayMode,
@@ -147,6 +169,7 @@ internal fun OverlayConfig.gridFor(
                     cameraCount,
                     allocation.gridQuality(qualityFor(mode)),
                     reserveForeground = mode == OverlayMode.COMPACT,
+                    pagedGrid = mode.isPagedGrid,
                 )
             val count = minOf(cameraCount, budget)
             when (count) {

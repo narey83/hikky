@@ -49,6 +49,37 @@ class OverlayCameraCatalogTest {
         assertEquals(listOf(driveway), view.playback.cameras)
     }
 
+    @Test
+    fun stripWrapsWithinTheDecoderBudgetAndRotatesRemainingCamerasInOrder() {
+        val porch = camera("Porch", "Outside")
+        val shed = camera("Shed", "Outside")
+        val cameras = listOf(driveway, hall, garden, porch, shed)
+        val config = OverlayConfig(cameras = cameras, cameraStrip = CameraStrip.TWO, compositeCamera = garden)
+        val catalog = OverlayCameraCatalog(config, allocation, null)
+
+        val first = catalog.view(OverlayMode.COMPACT, 0, null, 0)
+        assertFalse(first.composite)
+        assertEquals(StripShape(2, 2), first.playback.strip)
+        assertEquals(cameras.take(4), first.playback.cameras)
+        assertEquals(2, first.stripPage?.pageCount)
+
+        val second = catalog.view(OverlayMode.COMPACT, 0, null, 1)
+        assertEquals(first.playback.strip, second.playback.strip)
+        assertEquals(listOf(shed), second.playback.cameras)
+
+        val fullscreen = catalog.view(OverlayMode.FULLSCREEN, 0, null, 0)
+        assertNull(fullscreen.playback.strip)
+        assertEquals(cameras.take(4), fullscreen.playback.cameras)
+    }
+
+    @Test
+    fun selectsOneContinuousRowWhenAllEnabledCamerasFit() {
+        val config = OverlayConfig(cameras = listOf(driveway, hall, garden), cameraStrip = CameraStrip.THREE)
+        val first = OverlayCameraCatalog(config, allocation, null).view(OverlayMode.COMPACT, 0, null, 0)
+        assertEquals(StripShape(3, 1), first.playback.strip)
+        assertEquals(1, first.stripPage?.pageCount)
+    }
+
     private fun camera(
         name: String,
         group: String,

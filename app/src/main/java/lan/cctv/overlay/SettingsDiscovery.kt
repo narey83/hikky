@@ -223,12 +223,10 @@ internal class SettingsDiscovery(
                 if (additions.isNotEmpty()) {
                     setPositiveButton("Add ${additions.size}") { _, _ ->
                         onMerge(activeCameras + additions, result.identity, result.composite, result.port)
-                        activity.notifyUser("Discovered cameras added. Save settings to use them.")
                     }
                 } else if (result.identity != null || result.composite != null) {
                     setPositiveButton("Apply recorder settings") { _, _ ->
                         onMerge(activeCameras, result.identity, result.composite, result.port)
-                        activity.notifyUser("Recorder details added. Save settings to apply them.")
                     }
                 }
                 if (activeCameras.isNotEmpty() && discovered.isNotEmpty()) {
@@ -247,12 +245,11 @@ internal class SettingsDiscovery(
             .setTitle("Replace existing camera list?")
             .setMessage(
                 "Use the discovered camera profiles. Existing names, URLs and sign-in details " +
-                    "will be replaced when you save settings.",
+                    "will be replaced.",
             ).setNegativeButton("Cancel", null)
             .setPositiveButton("Replace") { _, _ ->
                 val updated = preserveDiscoveredCameraDetails(activeCameras, result.cameras)
                 onMerge(updated, result.identity, result.composite, result.port)
-                activity.notifyUser("Camera list replaced. Save settings to use the discovered cameras.")
             }.show()
     }
 

@@ -76,26 +76,23 @@ internal class OverlayGeometry(
         config: OverlayConfig,
         grid: OverlayGrid,
         state: OverlayWindowState,
+        strip: StripShape? = null,
     ): WindowManager.LayoutParams {
         val mode = if (state.interactive) OverlayMode.FULLSCREEN else state.mode
         val aspect = state.aspect
-        val bounds =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                windows.currentWindowMetrics.bounds.let { OverlaySize(it.width(), it.height()) }
-            } else {
-                context.resources.displayMetrics.let { OverlaySize(it.widthPixels, it.heightPixels) }
-            }
-        val marginDp = if (mode == OverlayMode.FULLSCREEN) 0 else WINDOW_MARGIN_DP
+        val bounds = displaySize()
+        val marginDp = if (mode == OverlayMode.FULLSCREEN || strip != null) 0 else WINDOW_MARGIN_DP
         val margin = (marginDp * context.resources.displayMetrics.density).toInt()
         val available =
             OverlaySize(
                 (bounds.width - margin * 2).coerceAtLeast(1),
                 (bounds.height - margin * 2).coerceAtLeast(1),
             )
+        val compactArea = compactArea(available, config.keepBottomClear, bounds.height / 2 - margin)
         val size =
             when (mode) {
                 OverlayMode.COMPACT ->
-                    sizedWindow(available, config.widthPercent, config.heightPercent, grid, aspect)
+                    compactWindow(config, grid, aspect, strip, compactArea)
                 OverlayMode.EXPANDED, OverlayMode.CAMERA ->
                     sizedWindow(available, EXPANDED_WIDTH_PERCENT, null, grid, aspect)
                 OverlayMode.FULLSCREEN -> available
@@ -112,12 +109,44 @@ internal class OverlayGeometry(
                 x = margin
                 y = margin
                 alpha = opacity(config, state)
-                if (mode == OverlayMode.FULLSCREEN && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val alignToDisplay =
+                    mode == OverlayMode.FULLSCREEN ||
+                        strip != null ||
+                        (mode == OverlayMode.COMPACT && config.keepTextClear)
+                if (alignToDisplay && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     fitInsetsTypes = 0
                 }
                 title = "CCTV Camera Overlay"
             }
     }
+
+    fun cornerArea(
+        params: WindowManager.LayoutParams,
+        position: OverlayPosition,
+    ): ScreenArea {
+        val display = displaySize()
+        val left =
+            when (position) {
+                OverlayPosition.TOP_LEFT, OverlayPosition.BOTTOM_LEFT -> params.x
+                else -> display.width - params.x - params.width
+            }
+        val top = if (position.isTopCorner) params.y else display.height - params.y - params.height
+        return ScreenArea(left, top, left + params.width, top + params.height)
+    }
+
+    fun place(
+        params: WindowManager.LayoutParams,
+        position: OverlayPosition?,
+    ) {
+        if (position == null) params.alpha = 0f else params.gravity = cornerGravity(position)
+    }
+
+    private fun displaySize(): OverlaySize =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            windows.currentWindowMetrics.bounds.let { OverlaySize(it.width(), it.height()) }
+        } else {
+            context.resources.displayMetrics.let { OverlaySize(it.widthPixels, it.heightPixels) }
+        }
 
     private fun opacity(
         config: OverlayConfig,
@@ -143,6 +172,16 @@ internal class OverlayGeometry(
             inputFlags
         }
     }
+
+    private fun compactWindow(
+        config: OverlayConfig,
+        grid: OverlayGrid,
+        aspect: Float?,
+        strip: StripShape?,
+        area: OverlaySize,
+    ): OverlaySize =
+        strip?.size(area, config.widthPercent)
+            ?: sizedWindow(area, config.widthPercent, config.heightPercent, grid, aspect)
 
     private fun sizedWindow(
         available: OverlaySize,
@@ -189,3 +228,9 @@ internal fun nextOverlayPosition(current: OverlayPosition?): OverlayPosition {
     val position = current ?: OverlayConfig().position
     return positions[(position.ordinal + 1) % positions.size]
 }
+
+private fun compactArea(
+    available: OverlaySize,
+    keepBottomClear: Boolean,
+    topHalfHeight: Int,
+): OverlaySize = if (keepBottomClear) available.copy(height = topHalfHeight.coerceAtLeast(1)) else available

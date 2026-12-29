@@ -141,8 +141,11 @@ internal object CameraConfigJson {
                 put("heightPercent", config.heightPercent ?: JSONObject.NULL)
                 put("opacityPercent", config.opacityPercent)
                 put("grid", config.grid.name)
+                put("cameraStrip", config.cameraStrip.name)
                 put("showTimestamps", config.showTimestamps)
                 put("standbySuspension", config.standbySuspension)
+                put("keepTextClear", config.keepTextClear)
+                put("keepBottomClear", config.keepBottomClear)
                 put("startOnBoot", config.startOnBoot)
                 put("timeoutMs", config.timeoutMs)
                 put("reconnect", config.reconnect)
@@ -191,8 +194,11 @@ internal object CameraConfigJson {
             heightPercent = if (json.isNull("heightPercent")) null else json.getInt("heightPercent"),
             opacityPercent = json.getInt("opacityPercent"),
             grid = OverlayGrid.valueOf(json.getString("grid")),
+            cameraStrip = CameraStrip.valueOf(json.optString("cameraStrip", CameraStrip.OFF.name)),
             showTimestamps = json.getBoolean("showTimestamps"),
             standbySuspension = json.getBoolean("standbySuspension"),
+            keepTextClear = json.optBoolean("keepTextClear"),
+            keepBottomClear = json.optBoolean("keepBottomClear"),
             startOnBoot = json.getBoolean("startOnBoot"),
             timeoutMs = json.getInt("timeoutMs"),
             reconnect = json.getBoolean("reconnect"),

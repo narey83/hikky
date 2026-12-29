@@ -24,6 +24,30 @@ class StreamAllocationTest {
     }
 
     @Test
+    fun braviaGridKeepsFourSubstreamsOffHardwareEvenWhenMainStreamsAreRequested() {
+        val camera = CameraConfig("Fixture", "rtsp://fixture.invalid/main", "rtsp://fixture.invalid/sub")
+        val config =
+            OverlayConfig(
+                cameras = List(4) { camera.copy(id = "camera-$it") },
+                compositeCamera = camera.copy(name = "Combined"),
+                largeGridQuality = LargeGridQuality.ALL_MAIN,
+            )
+        val allocation = StreamAllocation(2, softwareGrid = true)
+        val catalog = OverlayCameraCatalog(config, allocation, null)
+        val grid = catalog.view(OverlayMode.FULLSCREEN, 0, null, 0)
+        assertEquals(OverlayGrid.FOUR, grid.playback.grid)
+        assertEquals(4, grid.playback.cameras.size)
+        grid.playback.cameras.indices.forEach { slot ->
+            assertEquals(TileStream(false, VlcDecodeMode.SOFTWARE), grid.playback.tile(allocation, slot))
+        }
+        val compact = catalog.view(OverlayMode.COMPACT, 0, null, 0)
+        assertEquals(1, compact.playback.cameras.size)
+        assertEquals(VlcDecodeMode.SOFTWARE, compact.playback.tile(allocation, 0).decoder)
+        val individual = catalog.view(OverlayMode.CAMERA, 0, null, 0)
+        assertEquals(TileStream(true, VlcDecodeMode.DIRECT_HARDWARE), individual.playback.tile(allocation, 0))
+    }
+
+    @Test
     fun pagingVisitsEveryConfiguredCameraOnce() {
         for (count in listOf(8, 16, 32, 64, 65, 129)) {
             val allocation = StreamAllocation(2)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.8
+
+- Use software-decoded substreams for the Bravia camera grid so YouTube can keep its hardware decoder. The compact overlay continues to use the recorder’s combined stream when available.
+
 ## 0.3.7
 
 - Simplified first-time recorder sign-in, including automatic RTSP port detection and saving discovered cameras.

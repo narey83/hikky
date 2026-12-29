@@ -32,6 +32,7 @@ class CameraConfigStoreTest {
             autoRediscovery = true,
             compositeCamera = composite,
             useComposite = false,
+            cameraStrip = CameraStrip.THREE,
             compositeAspect = DisplayAspect.STANDARD,
             largeGridQuality = LargeGridQuality.ALL_SUB,
             individualAspect = DisplayAspect.WIDE,

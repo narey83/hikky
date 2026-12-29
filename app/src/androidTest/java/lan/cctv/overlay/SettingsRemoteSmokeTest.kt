@@ -1,6 +1,9 @@
 package lan.cctv.overlay
 
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.view.ViewGroup
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -42,13 +45,36 @@ class SettingsRemoteSmokeTest {
             assertFocused(device, "Live Controls")
             repeat(5) { assertTrue(device.pressDPadDown()) }
             assertFocused(device, "About Hikky")
-            assertTrue(device.pressDPadCenter())
             assertTrue(device.wait(Until.hasObject(By.text("John Narey")), FOCUS_TIMEOUT_MS))
             assertTrue(device.hasObject(By.text("https://github.com/narey83/hikky")))
             val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
             assertTrue(device.findObjects(By.text("v$version")).size == 2)
         } finally {
             device.pressBack()
+        }
+    }
+
+    @Test
+    fun menuWindowLetsTheUnderlyingAppRemainVisible() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val activity =
+            instrumentation.startActivitySync(
+                Intent(instrumentation.targetContext, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        try {
+            instrumentation.runOnMainSync {
+                val attrs = activity.obtainStyledAttributes(intArrayOf(android.R.attr.windowIsTranslucent))
+                try {
+                    assertTrue(attrs.getBoolean(0, false))
+                } finally {
+                    attrs.recycle()
+                }
+                val content = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+                val surface = content.background as ColorDrawable
+                assertTrue(Color.alpha(surface.color) < Color.alpha(Color.BLACK))
+            }
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
         }
     }
 

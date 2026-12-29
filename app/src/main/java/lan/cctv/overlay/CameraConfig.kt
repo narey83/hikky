@@ -47,6 +47,15 @@ enum class OverlayGrid(
     val count: Int = rows * columns
 }
 
+enum class CameraStrip(
+    val columns: Int,
+) {
+    OFF(0),
+    TWO(2),
+    THREE(THREE_GRID_COLUMNS),
+    FOUR(FOUR_GRID_COLUMNS),
+}
+
 enum class RtspTransport { TCP, AUTO }
 
 enum class DisplayAspect(
@@ -149,8 +158,11 @@ data class OverlayConfig(
     val heightPercent: Int? = null,
     val opacityPercent: Int = 100,
     val grid: OverlayGrid = OverlayGrid.FOUR,
+    val cameraStrip: CameraStrip = CameraStrip.OFF,
     val showTimestamps: Boolean = false,
     val standbySuspension: Boolean = true,
+    val keepTextClear: Boolean = false,
+    val keepBottomClear: Boolean = false,
     val startOnBoot: Boolean = false,
     val timeoutMs: Int = 8000,
     val reconnect: Boolean = true,

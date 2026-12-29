@@ -12,7 +12,7 @@ Test on Google TV Home after selecting **Show overlay**. If it appears on Home b
 
 ## Using the Blue shortcut
 
-Tap Blue to show or hide the overlay. Hold briefly and release to toggle interactive fullscreen. Keep holding Blue for about two seconds to open Hikky settings and dismiss the overlay. The fullscreen controls hide after five seconds of inactivity. Press OK or a D-pad direction to restore them. A longer system hold timeout gives the fullscreen gesture more room before Settings.
+Tap Blue once to show or hide the overlay, twice in quick succession for interactive fullscreen, or three times for Hikky settings. A single tap in settings returns to the previous screen. Press OK or a D-pad direction to bring back the fullscreen controls.
 
 ## Blue stops responding
 

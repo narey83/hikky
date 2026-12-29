@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:allowBackup="false" android:label="Hikky Backup">
+        <activity android:name=".BackupActivity" android:exported="true">
+            <intent-filter android:priority="1">
+                <action android:name="android.intent.action.CREATE_DOCUMENT" />
+                <action android:name="android.intent.action.OPEN_DOCUMENT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.OPENABLE" />
+                <data android:mimeType="application/json" />
+            </intent-filter>
+        </activity>
+        <provider
+            android:name=".BackupProvider"
+            android:authorities="lan.cctv.backup.settings"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

@@ -40,9 +40,13 @@ class OverlayService : Service() {
     private var activeConfig: OverlayConfig? = null
     private var contentAspect: Float? = null
     private var contentGrid: OverlayGrid? = null
+    private var contentStrip: StripShape? = null
+    private var stripPageIndex = 0
+    private var stripPage: CameraPage? = null
     private var geekFullscreen = false
     private var interactionOrigin: OverlaySelection? = null
     private var warmHidden = false
+    private var sizePreview: SizePreview? = null
     private val warmExpiry = Runnable { stopSelf() }
     private val stopAfterWindowDenial: (RuntimeException) -> Unit = { exception ->
         HikkyLog.warn(TAG, "event=window_denied reason=${exception.javaClass.simpleName}")
@@ -52,17 +56,18 @@ class OverlayService : Service() {
     private var networkWasLost = false
     private var destroying = false
     private val handler = Handler(android.os.Looper.getMainLooper())
+    private val textAvoidance by lazy { OverlayTextAvoidance(handler, geometry, ::updateWindow) }
     private val power by lazy { getSystemService(PowerManager::class.java) }
     private val cycleInterval: PageCycleInterval
         get() =
-            activeConfig
-                ?.pageCycleInterval
-                ?.takeIf { interval -> interval != PageCycleInterval.OFF && canCyclePages }
-                ?: PageCycleInterval.OFF
+            when {
+                !canCyclePages -> PageCycleInterval.OFF
+                mode == OverlayMode.COMPACT -> PageCycleInterval.TEN_SECONDS
+                else -> activeConfig?.pageCycleInterval ?: PageCycleInterval.OFF
+            }
     private val canCyclePages: Boolean
         get() =
-            mode.isPagedGrid &&
-                catalog.hasMorePages &&
+            (stripPage?.let { it.pageCount > 1 } ?: (mode.isPagedGrid && catalog.hasMorePages)) &&
                 interactionOrigin == null &&
                 !warmHidden &&
                 !destroying &&
@@ -76,8 +81,13 @@ class OverlayService : Service() {
             removeCallbacks = handler::removeCallbacks,
             interval = { cycleInterval },
             advance = {
-                fullscreenPage = catalog.nextPage(fullscreenPage)
-                HikkyLog.debug(TAG, "event=camera_page_cycled page=${fullscreenPage + 1}")
+                val strip = stripPage
+                if (strip != null) {
+                    stripPageIndex = (strip.index + 1) % strip.pageCount
+                } else {
+                    fullscreenPage = catalog.nextPage(fullscreenPage)
+                    HikkyLog.debug(TAG, "event=camera_page_cycled page=${fullscreenPage + 1}")
+                }
                 render()
             },
         )
@@ -111,12 +121,18 @@ class OverlayService : Service() {
                 context: Context,
                 intent: Intent,
             ) {
-                if (activeConfig?.standbySuspension == true) render() else pageCycle.reschedule()
+                if (activeConfig?.standbySuspension == true) {
+                    render()
+                } else {
+                    if (content != null && activeConfig?.keepTextClear == true) updateWindow()
+                    pageCycle.reschedule()
+                }
             }
         }
 
     override fun onCreate() {
         super.onCreate()
+        running = true
         network = connectivity.activeNetwork
         connectivity.registerDefaultNetworkCallback(networkEvents)
         val filter =
@@ -133,15 +149,54 @@ class OverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private val handleSizePreview: (Intent?) -> Boolean = { intent ->
+        when (intent?.action) {
+            PREVIEW_SIZE -> {
+                val width = intent.getIntExtra(EXTRA_WIDTH, OverlayConfig().widthPercent)
+                val current = sizePreview
+                if (current == null) {
+                    val previous = mode.takeIf { content != null && !warmHidden }
+                    sizePreview = SizePreview(width, previous, interactionOrigin, geekFullscreen)
+                    geekFullscreen = false
+                    handler.removeCallbacks(warmExpiry)
+                    warmHidden = false
+                    mode = OverlayMode.COMPACT
+                    interactionOrigin = null
+                    render()
+                } else {
+                    sizePreview = current.copy(width = width)
+                    updateWindow()
+                }
+                true
+            }
+            END_SIZE_PREVIEW -> {
+                sizePreview?.let { preview ->
+                    sizePreview = null
+                    if (preview.previousMode == null) {
+                        stopSelf()
+                    } else {
+                        mode = preview.previousMode
+                        interactionOrigin = preview.previousInteraction
+                        geekFullscreen = preview.previousGeek
+                        render()
+                    }
+                }
+                true
+            }
+            else -> false
+        }
+    }
+
     override fun onStartCommand(
         intent: Intent?,
         flags: Int,
         startId: Int,
     ): Int {
         startForeground(NOTIFICATION_ID, overlayNotification(this))
+        if (handleSizePreview(intent)) return START_NOT_STICKY
         pageCycle.cancel()
         val action = intent?.action
-        if (action == HIDE || !Settings.canDrawOverlays(this)) {
+        if (stopRequested(action, warmHidden) || !Settings.canDrawOverlays(this)) {
             stopSelf()
         } else if (prepareOverlay(action)) {
             val previousLayout = mode
@@ -197,7 +252,10 @@ class OverlayService : Service() {
                 }
             }
             MOVE -> positionOverride = nextOverlayPosition(positionOverride ?: activeConfig?.position)
-            RELOAD -> positionOverride = null
+            RELOAD -> {
+                positionOverride = null
+                stripPageIndex = 0
+            }
             INTERACT -> {
                 geekFullscreen = false
                 val result = toggleInteraction(OverlaySelection(mode, cameraIndex), interactionOrigin)
@@ -223,8 +281,11 @@ class OverlayService : Service() {
             return
         }
         catalog = OverlayCameraCatalog(config, streamAllocation, cameraGroup)
-        val view = catalog.view(mode, cameraIndex, selectedCameraId, fullscreenPage)
-        fullscreenPage = view.controls.page.index
+        val pageIndex =
+            if (mode == OverlayMode.COMPACT && config.cameraStrip != CameraStrip.OFF) stripPageIndex else fullscreenPage
+        val view = catalog.view(mode, cameraIndex, selectedCameraId, pageIndex)
+        stripPage = view.stripPage
+        if (stripPage == null) fullscreenPage = view.controls.page.index
         view.controls.selectedIndex?.let { index ->
             cameraIndex = index
             selectedCameraId = config.cameras[index].id
@@ -234,18 +295,7 @@ class OverlayService : Service() {
                 context = this,
                 onCameraUnavailable = { recovery.request(config, ::render) },
                 onPlaybackPressure = adaptPlayback,
-                appearance =
-                    OverlayContentAppearance(
-                        useSingleAspect = view.playback.grid == OverlayGrid.ONE,
-                        fillTiles = mode != OverlayMode.COMPACT,
-                        coverBackground =
-                            interactionOrigin != null || mode == OverlayMode.FULLSCREEN || mode == OverlayMode.CAMERA,
-                        presentation =
-                            PlaybackPresentation(
-                                maxOutputFps = COMPOSITE_FPS.takeIf { view.composite },
-                                aspect = if (view.composite) config.compositeAspect else config.individualAspect,
-                            ),
-                    ),
+                appearance = view.appearance(mode, interactionOrigin != null),
                 onPrimaryAspect = { aspect ->
                     if (contentAspect != aspect) {
                         contentAspect = aspect
@@ -254,9 +304,10 @@ class OverlayService : Service() {
                 },
             )
         try {
+            contentGrid = view.playback.grid
+            contentStrip = view.playback.strip
             windowManager.addView(next.layout, windowParams(config, view.playback.grid))
             content = next
-            contentGrid = view.playback.grid
             next.populate(view.playback, streamAllocation)
             if (geekFullscreen) attachGeekView(this, next)
             if (!geekFullscreen && interactionOrigin != null) attachOverlayControls(this, next, view.controls)
@@ -292,18 +343,25 @@ class OverlayService : Service() {
     private fun windowParams(
         config: OverlayConfig,
         grid: OverlayGrid,
-    ): WindowManager.LayoutParams =
-        geometry.params(
-            config,
-            grid,
-            OverlayWindowState(
-                mode,
-                positionOverride ?: config.position,
-                contentAspect,
-                interactionOrigin != null,
-                warmHidden,
-            ),
-        )
+    ): WindowManager.LayoutParams {
+        val compact = mode == OverlayMode.COMPACT && interactionOrigin == null
+        val preferred = positionOverride ?: config.position
+        val corners = overlayCorners(preferred, compact && config.keepBottomClear)
+        val position = corners.first()
+        val params =
+            geometry.params(
+                sizePreview?.let { config.copy(widthPercent = it.width) } ?: config,
+                grid,
+                OverlayWindowState(mode, position, contentAspect, interactionOrigin != null, warmHidden),
+                contentStrip,
+            )
+        if (sizePreview != null) keepResizeControlsClear(params)
+        val avoidText =
+            compact && sizePreview == null && config.keepTextClear && !warmHidden && power.isInteractive
+        if (avoidText) textAvoidance.place(params, corners)
+        textAvoidance.observe(avoidText)
+        return params
+    }
 
     private fun prepareOverlay(action: String?): Boolean {
         val config = activeConfig
@@ -331,6 +389,9 @@ class OverlayService : Service() {
         pageCycle.cancel()
         contentAspect = null
         contentGrid = null
+        contentStrip = null
+        stripPage = null
+        textAvoidance.observe(false)
         val previous = content ?: return
         content = null
         previous.close()
@@ -343,6 +404,7 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         destroying = true
+        running = false
         recovery.close()
         unregisterReceiver(screenEvents)
         connectivity.unregisterNetworkCallback(networkEvents)
@@ -356,6 +418,7 @@ class OverlayService : Service() {
         const val HIDE = "hide"
         const val TOGGLE = "toggle"
         const val INTERACT = "interact"
+        internal const val COMPOSITE_FPS = 4
         internal const val OPEN_GRID = "open_grid"
         const val EXPAND = "expand"
         const val FULLSCREEN = "fullscreen"
@@ -367,14 +430,35 @@ class OverlayService : Service() {
         const val NEXT_CAMERA = "next"
         const val MOVE = "move"
         const val RELOAD = "reload"
+        private const val PREVIEW_SIZE = "preview_size"
+        private const val END_SIZE_PREVIEW = "end_size_preview"
+        private const val EXTRA_WIDTH = "preview_width"
         private const val EXTRA_INDEX = "camera_index"
         private const val EXTRA_GROUP = "camera_group"
         private val fullscreenEntryActions = setOf(OPEN_GRID, GEEK)
         private val resizeActions = setOf(EXPAND, FULLSCREEN, RESTORE)
         private const val NOTIFICATION_ID = 2
-        private const val COMPOSITE_FPS = 2
         private const val WARM_RESUME_MS = 8_000L
         private const val TAG = "CctvOverlay"
+
+        private var running = false
+
+        internal fun reloadIfRunning(context: Context) {
+            if (running) command(context, RELOAD)
+        }
+
+        internal fun previewSize(
+            context: Context,
+            width: Int,
+        ) {
+            val intent =
+                Intent(context, OverlayService::class.java).setAction(PREVIEW_SIZE).putExtra(EXTRA_WIDTH, width)
+            launch(context, intent)
+        }
+
+        internal fun endSizePreview(context: Context) {
+            if (running) command(context, END_SIZE_PREVIEW)
+        }
 
         fun command(
             context: Context,
@@ -426,6 +510,13 @@ private fun sharesLayout(
     before: OverlayMode,
     after: OverlayMode,
 ): Boolean = before == after || (before.isPagedGrid && after.isPagedGrid)
+
+private data class SizePreview(
+    val width: Int,
+    val previousMode: OverlayMode?,
+    val previousInteraction: OverlaySelection?,
+    val previousGeek: Boolean,
+)
 
 private data class OverlaySelection(
     val mode: OverlayMode,
@@ -530,4 +621,33 @@ private fun attachGeekView(
 ) {
     content.onBack = { OverlayService.command(context, OverlayService.INTERACT) }
     content.geek.showFullscreen()
+}
+
+private fun OverlayPlaybackView.appearance(
+    mode: OverlayMode,
+    interactive: Boolean,
+): OverlayContentAppearance =
+    OverlayContentAppearance(
+        useSingleAspect = playback.grid == OverlayGrid.ONE && playback.strip == null,
+        fillTiles = mode != OverlayMode.COMPACT || playback.strip != null,
+        coverBackground = interactive || mode == OverlayMode.FULLSCREEN || mode == OverlayMode.CAMERA,
+        presentation =
+            PlaybackPresentation(
+                maxOutputFps = OverlayService.COMPOSITE_FPS.takeIf { composite },
+                aspect = if (composite) playback.config.compositeAspect else playback.config.individualAspect,
+            ),
+    )
+
+private fun stopRequested(
+    action: String?,
+    warmHidden: Boolean,
+): Boolean = action == OverlayService.HIDE || (action == OverlayService.RELOAD && warmHidden)
+
+private fun Context.keepResizeControlsClear(params: WindowManager.LayoutParams) {
+    val metrics = resources.displayMetrics
+    val clearance = (RESIZE_PANEL_CLEARANCE_DP * metrics.density).toInt()
+    val maxHeight = (metrics.heightPixels - clearance - params.y).coerceAtLeast(1)
+    if (params.height <= maxHeight) return
+    params.width = (params.width.toLong() * maxHeight / params.height).toInt().coerceAtLeast(1)
+    params.height = maxHeight
 }

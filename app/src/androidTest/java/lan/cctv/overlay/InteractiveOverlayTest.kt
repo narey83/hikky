@@ -1,7 +1,9 @@
 package lan.cctv.overlay
 
+import android.app.Instrumentation
 import android.content.Intent
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.View
 import android.view.WindowManager
@@ -20,7 +22,7 @@ import java.util.regex.Pattern
 @RunWith(AndroidJUnit4::class)
 class InteractiveOverlayTest {
     @Test
-    fun fullscreenGetsDpadFocusAndBackReturnsItToTheActivity() {
+    fun fullscreenGetsDpadFocusAndExitReturnsItToTheActivity() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         assumeTrue("Overlay permission is required for window integration", Settings.canDrawOverlays(context))
@@ -35,25 +37,21 @@ class InteractiveOverlayTest {
             val selectorTitle = Pattern.compile("Grid|Camera page \\d+ of \\d+", Pattern.CASE_INSENSITIVE)
             val names = By.text(selectorTitle)
             assertTrue("Expected camera controls to appear", device.wait(Until.hasObject(names), TIMEOUT_MS))
-            val focused = By.text(selectorTitle).focused(true).selected(true)
+            assertTrue("Expected the active grid to be disabled", device.hasObject(By.text(selectorTitle).enabled(false)))
+            val focused = By.textStartsWith("Cameras").focused(true)
             assertTrue("Expected the controls to take D-pad focus", device.wait(Until.hasObject(focused), TIMEOUT_MS))
             assertTrue("Expected idle controls to disappear", device.wait(Until.gone(names), TIMEOUT_MS))
             device.pressDPadCenter()
             assertTrue("Expected OK to restore the previous focus", device.wait(Until.hasObject(focused), TIMEOUT_MS))
             assertTrue("Geek view stays out of fullscreen controls", !device.hasObject(By.text("Geek view")))
-            device.pressBack()
+            val exit = By.text("Exit").focused(true)
+            repeat(MAX_FOOTER_BUTTONS) {
+                if (!device.hasObject(exit)) device.pressDPadRight()
+            }
+            assertTrue("Expected D-pad focus on Exit", device.hasObject(exit))
+            device.pressDPadCenter()
             assertTrue("Expected fullscreen controls to close", device.wait(Until.gone(names), TIMEOUT_MS))
-            val shell = instrumentation.uiAutomation.executeShellCommand("dumpsys window windows")
-            val windows = ParcelFileDescriptor.AutoCloseInputStream(shell).bufferedReader().use { it.readText() }
-            val window = windows.substringAfter("CCTV Camera Overlay}:").substringBefore("Requested w=")
-            val flags =
-                Regex("fl=#([0-9a-fA-F]+)")
-                    .find(window)
-                    ?.groupValues
-                    ?.get(1)
-                    ?.toLongOrNull(16)
-            val passive = flags != null && flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.toLong() != 0L
-            assertTrue("Expected the passive CCTV window", window.contains("NOT_FOCUSABLE") || passive)
+            assertTrue("Expected the passive CCTV window", awaitPassiveOverlay(instrumentation))
             instrumentation.runOnMainSync {
                 val root = activity.window.decorView
                 for (title in listOf("System & Diagnostics", "Advanced diagnostics and backup", "Geek view")) {
@@ -75,7 +73,29 @@ class InteractiveOverlayTest {
         }
     }
 
+    private fun awaitPassiveOverlay(instrumentation: Instrumentation): Boolean {
+        val deadline = SystemClock.elapsedRealtime() + TIMEOUT_MS
+        do {
+            val shell = instrumentation.uiAutomation.executeShellCommand("dumpsys window windows")
+            val windows = ParcelFileDescriptor.AutoCloseInputStream(shell).bufferedReader().use { it.readText() }
+            val window = windows.substringAfter("CCTV Camera Overlay}:", "").substringBefore("Requested w=")
+            val flags =
+                WINDOW_FLAGS
+                    .find(window)
+                    ?.groupValues
+                    ?.get(1)
+                    ?.toLongOrNull(16)
+            val passive = flags != null && flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.toLong() != 0L
+            if (window.contains("NOT_FOCUSABLE") || passive) return true
+            SystemClock.sleep(WINDOW_POLL_MS)
+        } while (SystemClock.elapsedRealtime() < deadline)
+        return false
+    }
+
     private companion object {
+        val WINDOW_FLAGS = Regex("fl=#([0-9a-fA-F]+)")
+        const val MAX_FOOTER_BUTTONS = 7
+        const val WINDOW_POLL_MS = 150L
         const val TIMEOUT_MS = 7_000L
     }
 }

@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Hikky"
 include(":app")
+include(":bravia-backup")

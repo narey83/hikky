@@ -19,7 +19,7 @@ private const val CAMERA_NAME_SP = 18f
 internal class SettingsCameraList(
     private val activity: Activity,
     private var cameras: List<CameraConfig>,
-    private val onUpdated: (List<CameraConfig>) -> Unit,
+    private val onUpdated: (List<CameraConfig>) -> Boolean,
     private val onSelected: (Int, CameraConfig) -> Unit,
     private val onRescan: () -> Unit,
 ) {
@@ -30,8 +30,11 @@ internal class SettingsCameraList(
     }
 
     fun update(changed: List<CameraConfig>) {
+        if (onUpdated(changed)) display(changed)
+    }
+
+    fun display(changed: List<CameraConfig>) {
         cameras = changed
-        onUpdated(changed)
         render()
     }
 

@@ -6,12 +6,14 @@ internal data class OverlayGridPlayback(
     val quality: LargeGridQuality,
     val cameras: List<CameraConfig>,
     val reserveForeground: Boolean,
+    val strip: StripShape? = null,
+    val pagedGrid: Boolean = false,
 ) {
     fun tile(
         allocation: StreamAllocation,
         slot: Int,
     ): TileStream {
-        val policy = allocation.tile(quality, slot, reserveForeground)
+        val policy = allocation.tile(quality, slot, reserveForeground, pagedGrid)
         // A combined preview is one low-resolution stream. Leave the TV decoder pool to foreground video.
         return if (reserveForeground && config.combinedView(OverlayMode.COMPACT) != null) {
             policy.copy(decoder = VlcDecodeMode.SOFTWARE)
@@ -35,6 +37,7 @@ internal data class OverlayPlaybackView(
     val playback: OverlayGridPlayback,
     val controls: OverlayCameraPage,
     val composite: Boolean,
+    val stripPage: CameraPage? = null,
 )
 
 internal class OverlayCameraCatalog(
@@ -47,10 +50,22 @@ internal class OverlayCameraCatalog(
     private val activeGroup = group?.takeIf(groups::contains)
     private val grouped = if (activeGroup == null) enabled else enabled.filter { it.value.group == activeGroup }
     private val gridQuality = allocation.gridQuality(config.largeGridQuality)
-    private val pageSize = allocation.pageSize(config.grid, grouped.size, gridQuality)
+    private val pageSize = allocation.pageSize(config.grid, grouped.size, gridQuality, pagedGrid = true)
     val hasMorePages: Boolean get() = grouped.size > pageSize
 
     fun view(
+        mode: OverlayMode,
+        inventoryIndex: Int,
+        cameraId: String?,
+        pageIndex: Int,
+    ): OverlayPlaybackView =
+        if (mode == OverlayMode.COMPACT && config.cameraStrip != CameraStrip.OFF) {
+            stripView(pageIndex)
+        } else {
+            gridView(mode, inventoryIndex, cameraId, pageIndex)
+        }
+
+    private fun gridView(
         mode: OverlayMode,
         inventoryIndex: Int,
         cameraId: String?,
@@ -80,8 +95,27 @@ internal class OverlayCameraCatalog(
                 else -> compactCameras(choices, layout, quality, inventoryIndex)
             }
         val reserveForeground = mode == OverlayMode.COMPACT
-        val grid = OverlayGridPlayback(config, layout, quality, visible, reserveForeground)
+        val grid =
+            OverlayGridPlayback(
+                config,
+                layout,
+                quality,
+                visible,
+                reserveForeground,
+                pagedGrid = mode.isPagedGrid,
+            )
         return OverlayPlaybackView(grid, controls, composite != null)
+    }
+
+    private fun stripView(pageIndex: Int): OverlayPlaybackView {
+        val quality = config.qualityFor(OverlayMode.COMPACT)
+        val pageSize = allocation.cameraStripPageSize(enabled.size)
+        val page = CameraPage(enabled.size, pageSize, pageIndex)
+        val cameras = enabled.subList(page.start, page.end).map { it.value }
+        val strip = StripShape.forCameras(config.cameraStrip, pageSize)
+        val playback = OverlayGridPlayback(config, OverlayGrid.ONE, quality, cameras, true, strip)
+        val controls = OverlayCameraPage(enabled, page, null, null, groups)
+        return OverlayPlaybackView(playback, controls, composite = false, stripPage = page)
     }
 
     fun nextPage(index: Int): Int = (index + 1) % CameraPage(grouped.size, pageSize, index).pageCount

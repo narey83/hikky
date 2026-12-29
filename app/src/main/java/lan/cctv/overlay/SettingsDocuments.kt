@@ -1,6 +1,7 @@
 package lan.cctv.overlay
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -96,4 +97,19 @@ internal class SettingsDocuments(
         const val ACTION_IMPORT = 1
         const val ACTION_EXPORT = 2
     }
+}
+
+internal fun Activity.confirmImport(
+    imported: OverlayConfig,
+    apply: () -> Unit,
+) {
+    AlertDialog
+        .Builder(this)
+        .setTitle("Replace saved settings?")
+        .setMessage(
+            "Import ${imported.cameras.size} cameras and overlay settings. " +
+                "Enter camera credentials again after import.",
+        ).setNegativeButton("Cancel", null)
+        .setPositiveButton("Import") { _, _ -> apply() }
+        .show()
 }

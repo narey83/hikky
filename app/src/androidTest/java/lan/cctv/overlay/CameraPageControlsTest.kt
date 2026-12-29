@@ -30,13 +30,17 @@ class CameraPageControlsTest {
             }
         val selection = AtomicReference<Int?>()
         val settingsOpened = AtomicBoolean()
+        val exited = AtomicBoolean()
 
-        fun show(pageIndex: Int) {
+        fun show(
+            pageIndex: Int,
+            selectedIndex: Int? = null,
+        ) {
             val controls =
                 OverlayCameraPage(
                     cameras.withIndex().toList(),
                     CameraPage(cameras.size, 4, pageIndex),
-                    null,
+                    selectedIndex,
                     null,
                     emptyList(),
                 )
@@ -46,8 +50,8 @@ class CameraPageControlsTest {
                     controls,
                     OverlayRemoteActions(
                         onSelection = selection::set,
-                        onPage = ::show,
-                        onReturn = {},
+                        onPage = { show(it) },
+                        onReturn = { exited.set(true) },
                         onSettings = { settingsOpened.set(true) },
                     ),
                 ),
@@ -56,10 +60,12 @@ class CameraPageControlsTest {
 
         try {
             instrumentation.runOnMainSync { show(3) }
-            assertTrue(device.wait(Until.hasObject(By.text("Camera page 4 of 5").focused(true)), 5_000))
+            assertTrue(device.wait(Until.hasObject(By.text("Camera page 4 of 5").enabled(false)), 5_000))
+            assertTrue(device.wait(Until.hasObject(By.textStartsWith("Cameras").focused(true)), 5_000))
+            device.pressDPadLeft()
+            assertTrue(device.hasObject(By.textStartsWith("Cameras").focused(true)))
             assertTrue(device.findObjects(By.text("Hide")).isEmpty())
             assertTrue(device.findObjects(By.textStartsWith("Fixture camera ")).isEmpty())
-            device.pressDPadRight()
             device.pressDPadUp()
             assertTrue(device.wait(Until.hasObject(By.text("Fixture camera 13").focused(true)), 5_000))
             assertEquals(4, device.findObjects(By.textStartsWith("Fixture camera ")).size)
@@ -67,19 +73,32 @@ class CameraPageControlsTest {
             repeat(2) { device.pressDPadRight() }
             assertTrue(device.wait(Until.hasObject(By.text("Next camera page").focused(true)), 5_000))
             device.pressDPadCenter()
-            assertTrue(device.wait(Until.hasObject(By.text("Camera page 5 of 5").focused(true)), 5_000))
-            device.pressDPadRight()
+            assertTrue(device.wait(Until.hasObject(By.text("Camera page 5 of 5").enabled(false)), 5_000))
+            assertTrue(device.wait(Until.hasObject(By.textStartsWith("Cameras").focused(true)), 5_000))
             device.pressDPadCenter()
             assertTrue(device.wait(Until.hasObject(By.text("Fixture camera 17").focused(true)), 5_000))
             assertEquals(1, device.findObjects(By.textStartsWith("Fixture camera ")).size)
             device.pressDPadCenter()
             instrumentation.waitForIdleSync()
             assertEquals(16, selection.get())
-            repeat(3) { device.pressDPadRight() }
+            repeat(2) { device.pressDPadRight() }
             assertTrue(device.wait(Until.hasObject(By.text("Settings").focused(true)), 5_000))
             device.pressDPadCenter()
             instrumentation.waitForIdleSync()
             assertTrue(settingsOpened.get())
+            device.pressDPadRight()
+            assertTrue(device.wait(Until.hasObject(By.text("Exit").focused(true)), 5_000))
+            device.pressDPadCenter()
+            instrumentation.waitForIdleSync()
+            assertTrue(exited.get())
+
+            instrumentation.runOnMainSync { show(4, selectedIndex = 16) }
+            assertTrue(device.wait(Until.hasObject(By.text("Camera page 5 of 5").enabled(true)), 5_000))
+            device.pressDPadLeft()
+            assertTrue(device.wait(Until.hasObject(By.text("Camera page 5 of 5").focused(true)), 5_000))
+            device.pressDPadCenter()
+            instrumentation.waitForIdleSync()
+            assertEquals(null, selection.get())
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }

@@ -98,11 +98,13 @@ internal class OverlayContent(
             return
         }
         val grid = playback.grid
-        repeat(grid.rows) { rowIndex ->
+        val columns = playback.strip?.columns ?: grid.columns
+        val rows = playback.strip?.rows ?: grid.rows
+        repeat(rows) { rowIndex ->
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
             tiles.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-            repeat(grid.columns) { columnIndex ->
-                val slot = rowIndex * grid.columns + columnIndex
+            repeat(columns) { columnIndex ->
+                val slot = rowIndex * columns + columnIndex
                 val frame = FrameLayout(context)
                 row.addView(frame, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
                 if (slot < playback.cameras.size) {
